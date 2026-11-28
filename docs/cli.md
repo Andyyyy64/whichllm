@@ -603,6 +603,13 @@ therefore searches Hugging Face by name (`uncensored`, `abliterated`,
 the search fails it ranks the catalog it has. `--live` and index builds run
 the same search.
 
+`whichllm bench` and `whichllm run` run the same search when the model name
+is an uncensored one, so `whichllm bench huihui-ai/Qwen3-8B-abliterated` works
+although the index does not list it. `scripts/bench_uncensored.py` ranks the
+uncensored models for this machine and measures each one with `whichllm bench`
+(`--dry-run` shows the plan, `--yes` allows the downloads). It writes a table
+plus JSON and CSV files of estimated and measured tok/s.
+
 ## Profiles
 
 The ranker detects specialization from repository names, and image support

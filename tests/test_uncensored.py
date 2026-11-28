@@ -339,3 +339,117 @@ def test_hf_search_failure_is_reported_not_raised(monkeypatch):
     report = hf.ModelFetchReport()
     assert asyncio.run(hf.fetch_uncensored_models(report=report)) == []
     assert len(report.failed) == 8
+
+
+def _load_bench_script():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "bench_uncensored.py"
+    spec = importlib.util.spec_from_file_location("bench_uncensored", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_bench_script_reads_json_between_progress_noise():
+    script = _load_bench_script()
+    text = 'Loading models...\n{"hardware": {}, "models": [{"model_id": "a/b"}]}\n'
+    assert script.extract_json(text)["models"][0]["model_id"] == "a/b"
+    with pytest.raises(ValueError):
+        script.extract_json("nothing here")
+
+
+def test_bench_script_runs_each_model_and_reads_the_report(monkeypatch, tmp_path):
+    import json
+    import subprocess
+
+    script = _load_bench_script()
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    monkeypatch.setattr(script, "saved_reports", lambda: set(reports.glob("*.json")))
+    seen: list[list[str]] = []
+
+    def fake_whichllm(*args, capture=False):
+        seen.append(list(args))
+        if "good/Model-abliterated" in args:
+            (reports / "r1.json").write_text(
+                json.dumps(
+                    {
+                        "measurement": {
+                            "median_tok_per_sec": 42.5,
+                            "tok_per_sec": [41, 42.5, 44],
+                            "vram_used_mb": 6100,
+                        },
+                        "model": {"quant": "Q4_K_M"},
+                    }
+                )
+            )
+            return subprocess.CompletedProcess(args, 0)
+        return subprocess.CompletedProcess(args, 1)
+
+    monkeypatch.setattr(script, "whichllm", fake_whichllm)
+    args = script.argparse.Namespace(
+        runs=2,
+        tokens=64,
+        context_length="4096",
+        backend="auto",
+        quant=None,
+        cpu_only=False,
+        yes=True,
+        url=None,
+        served_model=None,
+    )
+    good = script.bench_one(
+        {
+            "model_id": "good/Model-abliterated",
+            "quant_type": "Q4_K_M",
+            "estimated_tok_per_sec": 50.0,
+            "file_size_bytes": 4_700_000_000,
+        },
+        args,
+    )
+    bad = script.bench_one({"model_id": "bad/Model-abliterated"}, args)
+    assert good["status"] == "ok"
+    assert good["measured_median_tok_per_sec"] == 42.5
+    assert good["file_size_gb"] == 4.7
+    assert bad["status"] == "failed"
+    assert bad["measured_median_tok_per_sec"] is None
+    first = seen[0]
+    assert first[:2] == ["bench", "good/Model-abliterated"]
+    assert (
+        "--yes" in first
+        and ["--quant", "Q4_K_M"]
+        == first[first.index("--quant") : first.index("--quant") + 2]
+    )
+    json_path, csv_path = script.write_outputs([good, bad], tmp_path / "out")
+    assert json.loads(json_path.read_text())[0]["model_id"] == "good/Model-abliterated"
+    assert "measured_median_tok_per_sec" in csv_path.read_text().splitlines()[0]
+
+
+def test_bench_and_run_find_uncensored_models_the_index_lacks(monkeypatch):
+    from typer.testing import CliRunner
+
+    from whichllm.cli import app
+
+    extra = _model("huihui-ai/Qwen3-8B-abliterated")
+    seen: dict = {}
+
+    async def fake_fetch(*_a, **_k):
+        return [extra]
+
+    def fake_resolve(models, model_name, hardware, **_kwargs):
+        seen["ids"] = {m.id for m in models}
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr("whichllm.models.hf.fetch_uncensored_models", fake_fetch)
+    monkeypatch.setattr("whichllm.hardware.detector.detect_hardware", _hardware)
+    monkeypatch.setattr("whichllm.commands.bench._load_models", lambda refresh: [])
+    monkeypatch.setattr("whichllm.commands.bench._resolve_model", fake_resolve)
+    monkeypatch.setattr("whichllm.commands.bench.auto_backend", lambda: "llama-server")
+    CliRunner().invoke(app, ["bench", "huihui-ai/Qwen3-8B-abliterated", "-y"])
+    assert seen["ids"] == {extra.id}
+
+    seen.clear()
+    CliRunner().invoke(app, ["bench", "Qwen/Qwen3-8B", "-y"])
+    assert seen["ids"] == set()

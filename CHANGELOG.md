@@ -16,7 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   Detection reads the repository name, Hugging Face tags and the repository a
   quantized upload converts. Both flags search Hugging Face by name for
   uncensored uploads the index does not list, and `--live` and index builds
-  now run that search too.
+  now run that search too. `whichllm bench` and `whichllm run` run it when
+  the model name is an uncensored one, and `scripts/bench_uncensored.py`
+  ranks the uncensored models for this machine and measures each one's real
+  speed.
 
 ### Fixed
 
