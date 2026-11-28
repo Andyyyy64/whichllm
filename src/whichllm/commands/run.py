@@ -32,6 +32,7 @@ from whichllm.models.lmstudio import (
     find_local_artifact,
     verify_local_artifact,
 )
+from whichllm.models.uncensored import is_uncensored
 
 
 def _shell_join(args: list[str], *, windows: bool | None = None) -> str:
@@ -157,6 +158,11 @@ def run_command(
     ) as progress:
         task = progress.add_task("Loading models...", total=None)
         models = _load_models(refresh)
+        if model_name and is_uncensored(model_name):
+            # The index rarely lists abliterated fine-tunes.
+            from whichllm.commands.recommend import _with_uncensored_models
+
+            models = _with_uncensored_models(models)
         progress.remove_task(task)
 
     variant = None

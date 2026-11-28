@@ -36,6 +36,7 @@ from whichllm.engine.types import CompatibilityResult
 from whichllm.hardware.types import HardwareInfo
 from whichllm.models.artifacts import resolve_ranked_gguf_artifact
 from whichllm.models.types import GGUFVariant, ModelInfo
+from whichllm.models.uncensored import is_uncensored
 from whichllm.utils import _current_version
 
 BACKENDS = ("auto", "llama-server", "ollama", "lm-studio", "openai")
@@ -308,6 +309,11 @@ def bench_command(
         name = auto_backend() if backend == "auto" else backend
         if model_name or name != "openai":
             models = _load_models(refresh)
+            if model_name and is_uncensored(model_name):
+                # The index rarely lists abliterated fine-tunes.
+                from whichllm.commands.recommend import _with_uncensored_models
+
+                models = _with_uncensored_models(models)
             model, variant, picked = _resolve_model(
                 models,
                 model_name,
