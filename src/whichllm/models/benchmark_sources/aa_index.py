@@ -66,6 +66,12 @@ _V5_SLOPE, _V5_INTERCEPT = statistics.linear_regression(
 # The day the curated snapshot was read.
 AA_SNAPSHOT_READ_AT: str = _SNAPSHOT["read_at"]
 _AA_VERSION_RE = re.compile(r"Artificial Analysis Intelligence Index v(\d+(?:\.\d+)*)")
+# The index's own record names its version. The page also lists articles
+# such as "Announcing the Artificial Analysis Intelligence Index v4.3", so
+# every version ever announced appears in it somewhere.
+_AA_VERSION_NAME_RE = re.compile(
+    r'\\?"name\\?":\s*\\?"Artificial Analysis Intelligence Index v(\d+(?:\.\d+)*)\\?"'
+)
 
 AA_LEADERBOARD_URL = "https://artificialanalysis.ai/leaderboards/models"
 
@@ -206,6 +212,19 @@ def _extract_aa_pairs(payload: dict) -> list[tuple[str, float]]:
     return pairs
 
 
+def _leaderboard_version(page: str) -> str | None:
+    """The index version the leaderboard's values are on, or None if unclear.
+
+    The index record's name says it. A page without that record counts only
+    when one version appears in it at all.
+    """
+    named = set(_AA_VERSION_NAME_RE.findall(page))
+    if named:
+        return named.pop() if len(named) == 1 else None
+    versions = set(_AA_VERSION_RE.findall(page))
+    return versions.pop() if len(versions) == 1 else None
+
+
 async def fetch_aa_index_scores(client: httpx.AsyncClient) -> dict[str, float]:
     """Fetch Artificial Analysis Intelligence Index scores.
 
@@ -220,8 +239,8 @@ async def fetch_aa_index_scores(client: httpx.AsyncClient) -> dict[str, float]:
     """
     resp = await get_with_retries(client, AA_LEADERBOARD_URL)
     resp.raise_for_status()
+    version = _leaderboard_version(resp.text)
     versions = set(_AA_VERSION_RE.findall(resp.text))
-    version = next(iter(versions)) if len(versions) == 1 else None
     if version == AA_INDEX_VERSION:
         slope, intercept = 1.0, 0.0
     elif version is not None and version.split(".")[0] == "5":
