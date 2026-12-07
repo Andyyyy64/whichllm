@@ -6,11 +6,11 @@
   "evidence": "verified",
   "upstream": {
     "github": "ggml-org/llama.cpp",
-    "version": "1.0.0",
-    "released_at": "2026-11-13",
+    "version": "1.1.1",
+    "released_at": "2026-12-04",
     "status": "active"
   },
-  "checked_at": "2026-11-19",
+  "checked_at": "2026-12-07",
   "sources": [
     "https://github.com/ggml-org/llama.cpp/releases",
     "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
@@ -107,5 +107,5 @@
   "version_args": [
     "--version"
   ],
-  "note": "llama-server listens on 9931 by default since October 2026 and fits -ngl and expert offload to free memory unless --fit off is given."
+  "note": "llama-server listens on 9931 by default since October 2026 and fits -ngl and expert offload to free memory unless --fit off is given. Qwen4 needs v1.1.1 (build b12969) or newer."
 }
