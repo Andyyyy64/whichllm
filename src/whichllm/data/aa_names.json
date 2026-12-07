@@ -121,6 +121,10 @@
   "Qwen3-Next 80B-A3B": [
    "Qwen/Qwen3-Next-80B-A3B-Instruct"
   ],
+  "Qwen4 35B A3B": [
+   "Qwen/Qwen4-35B-A3B",
+   "Qwen/Qwen4-35B-A3B-FP8"
+  ],
   "Qwen3.8 27B": [
    "Qwen/Qwen3.8-27B"
   ],
@@ -302,6 +306,51 @@
   ],
   "North Mini Code": [
    "CohereLabs/North-Mini-Code-1.0"
+  ],
+  "Inkling 2 Small": [
+   "thinkingmachines/Inkling-2-Small"
+  ],
+  "Inkling 2 Mini": [
+   "thinkingmachines/Inkling-2-Mini"
+  ],
+  "Tencent Hy4": [
+   "tencent/Hy4"
+  ],
+  "Tencent Hy4 Flash": [
+   "tencent/Hy4-flash"
+  ],
+  "Ling-3.2-air": [
+   "inclusionAI/Ling-3.2-air"
+  ],
+  "ERNIE 5.5 Flash Preview": [
+   "baidu/ERNIE-5.5-Flash-Preview"
+  ],
+  "MiniCPM5-15B-A2.5B": [
+   "openbmb/MiniCPM5-15B-A2.5B"
+  ],
+  "Gemma 4 E4B": [
+   "google/gemma-4-E4B-it"
+  ],
+  "LFM3-1.7B": [
+   "LiquidAI/LFM3-1.7B"
+  ],
+  "LFM3-VL-2B": [
+   "LiquidAI/LFM3-VL-2B"
+  ],
+  "K2 Horizon 32B": [
+   "IFM/K2-Horizon-32B"
+  ],
+  "K2 Horizon MoVA 36B A4B": [
+   "IFM/K2-Horizon-MoVA-36B-A4B"
+  ],
+  "K2 Horizon 7B": [
+   "IFM/K2-Horizon-7B"
+  ],
+  "K2 Horizon 3.7B": [
+   "IFM/K2-Horizon-3.7B"
+  ],
+  "K2 Horizon 0.9B": [
+   "IFM/K2-Horizon-0.9B"
   ]
  },
  "notes": {
