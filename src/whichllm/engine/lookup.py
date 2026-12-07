@@ -130,15 +130,21 @@ def _table_part(params: int, variant: GGUFVariant) -> int:
     return 0
 
 
+def _marks_table_free_builds(model: ModelInfo) -> bool:
+    """True when the repository names its builds without the table "noPLE"."""
+    return any(NO_LOOKUP_TABLE_RE.search(v.filename) for v in model.gguf_variants)
+
+
 def lazy_lookup_bytes(
     model: ModelInfo, file_bytes: int, variant: GGUFVariant | None = None
 ) -> int:
     """Bytes of ``file_bytes`` that are lookup tables left on disk.
 
     A file named as one without the table, a split file whose other parts
-    ship elsewhere, and one the table would nearly fill hold none of it and
-    stay resident whole. A split file with a part of the table's size holds
-    the table there.
+    ship elsewhere, a file in a repository that ships the table on its own,
+    and one the table would nearly fill hold none of it and stay resident
+    whole. A split file with a part of the table's size holds the table
+    there.
     """
     params = lazy_lookup_params(model)
     if not params or file_bytes <= 0:
@@ -149,10 +155,11 @@ def lazy_lookup_bytes(
         table = _table_part(params, variant)
         if table:
             return min(table, file_bytes)
-        # A size guessed from the parameter count says nothing about a file
-        # that may leave the table out, and this repository ships the table
-        # on its own: keep the whole file resident until its size is known.
-        if variant.is_estimated and model.lookup_files:
+        # A repository that ships the table as a file of its own publishes
+        # the model without it, unless it marks those builds "noPLE" and
+        # keeps whole ones next to them, as agentionai does. anik-jha's
+        # 13.4 GB REAP50 file next to its ".gguf_file" table read 1.9 GB.
+        if model.lookup_files and not _marks_table_free_builds(model):
             return 0
     total = table_free_params(model) + params
     per_param = max(file_bytes / total, _MIN_BYTES_PER_PARAM)

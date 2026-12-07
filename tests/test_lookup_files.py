@@ -491,3 +491,46 @@ def test_run_stops_before_llama_cpp_without_the_table_file(tmp_path, monkeypatch
     table.write_bytes(b"")
     args = _llama_cli_args(model, iq2, _row(model, iq2), 4096, cpu_only=False)
     assert args[-2:] == ["--ple", "ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf"]
+
+
+def test_a_real_size_next_to_a_table_file_stays_resident_whole():
+    # anik-jha's 16GB build is a 13.4 GB REAP50 file next to the same table
+    # file. The table (11.5 GB) fits under 90% of it, so the share-of-file
+    # estimate took it out and a 16 GB M5 ranked it first at 341 tok/s.
+    model = _qwen4(
+        "anik-jha/Qwen4-35B-A3B-16GB-GGUF",
+        [
+            ("Qwen4-35B-A3B-16GB-REAP50-UD-Q4_K_XL.gguf", 13_390_000_000),
+            ("Qwen4-35B-A3B-ngram-table-IQ4_NL.gguf_file", _TABLE_IQ4_NL),
+        ],
+        35_000_000_000,
+    )
+    variant = model.gguf_variants[0]
+
+    assert resident_weight_bytes(model, variant) == 13_390_000_000
+    recipe = build_recipe(_row(model, variant), 4096)
+    assert recipe is not None
+    assert recipe.lookup_file == "Qwen4-35B-A3B-ngram-table-IQ4_NL.gguf_file"
+
+
+def test_a_whole_build_next_to_marked_builds_keeps_its_table_on_disk():
+    # agentionai marks the builds without the table "noPLE" and publishes
+    # whole ones beside them, so an unmarked file there holds the table.
+    model = _qwen4(
+        "agentionai/Qwen4-35B-A3B-AP-GGUF",
+        [
+            ("Qwen4-35B-A3B-AP-Q4_K_XL-noPLE.gguf", 23_100_000_000),
+            ("Qwen4-35B-A3B-Q8_0.gguf", 59_980_000_000),
+            ("Qwen4-35B-A3B-Q8_0-PLE.gguf", _TABLE_Q8_0),
+        ],
+        35_896_231_808,
+    )
+    whole = next(v for v in model.gguf_variants if v.quant_type == "Q8_0")
+    marked = next(v for v in model.gguf_variants if v.quant_type == "Q4_K_XL")
+
+    assert resident_weight_bytes(model, marked) == 23_100_000_000
+    assert resident_weight_bytes(model, whole) < 40_000_000_000
+    assert separate_lookup_file(model, whole) is None
+    assert separate_lookup_file(model, marked) == LookupFile(
+        "Qwen4-35B-A3B-Q8_0-PLE.gguf", _TABLE_Q8_0
+    )
