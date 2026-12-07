@@ -8,7 +8,7 @@
     "github": "ikawrakow/ik_llama.cpp",
     "status": "active"
   },
-  "checked_at": "2026-11-19",
+  "checked_at": "2026-12-07",
   "sources": [
     "https://github.com/ikawrakow/ik_llama.cpp",
     "https://github.com/ikawrakow/ik_llama.cpp/blob/main/ggml/include/ggml.h",

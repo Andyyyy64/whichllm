@@ -6,11 +6,11 @@
   "evidence": "documented",
   "upstream": {
     "github": "Niko1221/Strata",
-    "version": "0.2.16",
-    "released_at": "2026-11-18",
+    "version": "0.2.28",
+    "released_at": "2026-12-05",
     "status": "active"
   },
-  "checked_at": "2026-11-19",
+  "checked_at": "2026-12-07",
   "sources": [
     "https://github.com/Niko1221/Strata/blob/main/docs/MODELS.md",
     "https://github.com/Niko1221/Strata/blob/main/docs/INSTALL.md",
@@ -33,9 +33,9 @@
       "note": "RX 6000 to 9000, Radeon AI PRO R9700 and Strix Halo"
     },
     {
-      "os": ["linux"],
+      "os": ["linux", "windows"],
       "accel": "sycl",
-      "note": "Intel Arc"
+      "note": "Intel Arc; Windows since 0.2.25"
     },
     {
       "os": ["darwin"],
