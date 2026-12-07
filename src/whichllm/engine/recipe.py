@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from whichllm.engine.lookup import leaves_lookup_out, separate_lookup_file
 from whichllm.engine.paged_experts import (
     STATIC_MEMORY_FRACTION,
     has_shared_experts,
@@ -42,6 +43,31 @@ class Recipe:
     # load settings).
     engine: str = "llama.cpp"
     command: str = ""
+    # The lookup-table file the llama.cpp command reads with --ple, which -hf
+    # does not download.
+    lookup_file: str | None = None
+
+
+def _lookup_table(
+    result: CompatibilityResult, repo: str
+) -> tuple[str | None, list[str]]:
+    """The table file a row's file needs with --ple, and the notes about it."""
+    model = result.artifact_model or result.model
+    variant = result.artifact_variant or result.gguf_variant
+    table = separate_lookup_file(model, variant)
+    if table is not None:
+        return table.filename, [
+            "This file leaves the model's lookup table out, and -hf downloads "
+            f"only the file itself. Download {table.filename} first "
+            f"(hf download {repo} {table.filename} --local-dir .)."
+        ]
+    if leaves_lookup_out(model, variant):
+        return None, [
+            "This file leaves the model's lookup table out, and the repository "
+            "has no file of the table alone for --ple. llama.cpp does not start "
+            "without it."
+        ]
+    return None, []
 
 
 def _gguf_source(result: CompatibilityResult) -> tuple[str, str, str] | None:
@@ -96,8 +122,12 @@ def build_recipe(result: CompatibilityResult, context_length: int) -> Recipe | N
         flags.append("-ngl 0")
         lm_studio = "GPU Offload: 0"
 
+    lookup_file, lookup_notes = _lookup_table(result, repo)
+    notes += lookup_notes
     server = "llama serve" if result.engine_binary == "llama" else "llama-server"
     llama_cpp = f"{server} -hf {repo}:{quant} " + " ".join(flags)
+    if lookup_file is not None:
+        llama_cpp += f" --ple {lookup_file}"
     ollama = f"ollama run hf.co/{repo}:{quant}"
     engine = result.engine or "llama.cpp"
     commands = {
@@ -117,6 +147,7 @@ def build_recipe(result: CompatibilityResult, context_length: int) -> Recipe | N
         notes=tuple(notes),
         engine=engine,
         command=commands.get(engine, llama_cpp),
+        lookup_file=lookup_file,
     )
 
 

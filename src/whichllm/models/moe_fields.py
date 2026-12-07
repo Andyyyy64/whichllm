@@ -26,15 +26,17 @@ def fill_moe_from_shape(model: ModelInfo) -> bool:
     if model.is_moe and model.parameter_count_active and not shape.lookup_params:
         return False
 
-    from whichllm.engine.lookup import lookup_params
+    from whichllm.engine.lookup import table_free_params
     from whichllm.engine.moe import active_expert_fraction, routed_expert_params
 
     model.is_moe = True
     if model.parameter_count > 0:
         routed = routed_expert_params(model)
         if routed is not None:
-            routed = min(routed, int(model.parameter_count * _MAX_EXPERT_FRACTION))
+            # A count from the name leaves the table out already (Qwen4's 35B).
+            weights = table_free_params(model)
+            routed = min(routed, int(weights * _MAX_EXPERT_FRACTION))
             fraction = active_expert_fraction(model)
-            dense = model.parameter_count - lookup_params(model) - routed
+            dense = weights - routed
             model.parameter_count_active = int(max(dense, 0) + routed * fraction)
     return True

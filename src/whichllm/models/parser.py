@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import statistics
 
-from whichllm.models.gguf import _extract_gguf_variants
+from whichllm.models.gguf import _extract_gguf_variants, extract_lookup_files
 from whichllm.models.parameters import (
     _AUTHORITATIVE_PARAM_COUNTS,
     _KNOWN_PARAM_COUNTS,
@@ -360,4 +360,5 @@ def _parse_model(data: dict) -> ModelInfo | None:
         sliding_window=sliding_window,
         sliding_window_global_ratio=swa_global_ratio,
         sha=data["sha"] if isinstance(data.get("sha"), str) else None,
+        lookup_files=extract_lookup_files(data) if gguf_variants else (),
     )

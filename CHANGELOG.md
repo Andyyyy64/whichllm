@@ -16,6 +16,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   `noPLE`, or one the table would nearly fill, now counts in full, and a
   file of the table alone (`-PLE-`, a split part in an `ngram/` folder) is
   no longer a quant of the model.
+- Qwen4 files whose n-gram table ships apart are counted in full (#328).
+  ISTA-DASLab publishes part 1 of each split with the 20.5B table in an
+  `ngram/` folder, and whichllm took a table out of its 13.4 GB IQ2_S and
+  booked 1.9 GB. A split file whose other parts are not published under its
+  name, or a file next to a table file (`ngram`, `engram`, `-PLE`, a
+  `.gguf_file`, or a shared table part) of a repository whose size is still
+  an estimate, now stays resident whole. A split file whose part is the size
+  of the table alone has exactly that part left on disk, which corrects
+  Unsloth's Qwen4, Flash-Next and DeepSeek V4.1 files by up to 50 GB. The
+  index keeps these split parts and table files for models with a lookup
+  table.
+- A row whose file needs a separate table file says so. The llama.cpp
+  command gains `--ple` with the smallest table file at 4.25 bits or more,
+  with a note on downloading it, since `-hf` fetches only the model file, and
+  `whichllm run` stops with that download command instead of starting
+  llama.cpp without the table.
+- A parameter count read from a name like `Qwen4-35B-A3B` no longer loses
+  the table a second time. Qwen counts Qwen4 at 35B next to its 20.5B table,
+  while GGUF metadata counts 56.4B with it, and whichllm took the table out
+  of both. The 35B uploads read 14.5B resident and 1.0B active, so a token
+  read 7% of the file instead of 11%. The size in a name decides whether the
+  count includes the table, and without one the routed experts do, which
+  also puts agentionai's Gyro back at Flash-Next's 7.3B active.
 
 ## [0.6.9] - 2026-11-19
 
