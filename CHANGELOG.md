@@ -6,7 +6,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.6.10] - 2026-12-07
+
+### Added
+
+- Qwen4 35B A3B and fifteen other open releases on the Artificial Analysis
+  leaderboard map to their Hugging Face repos, so their live index scores
+  reach the ranking. Qwen4 reads 85.2, Tencent Hy4 Flash 84.5, Ling-3.2-air
+  83.0 and Inkling 2 Mini 77.3. Qwen4 had no score at all and ranked on its
+  parameter count. Its official repo is always fetched now, and it shares
+  Qwen3.8's lineage step, so no older Qwen's generation bonus moves. (#330)
+
+### Changed
+
+- Engine cards re-read for colibri 2.4.0, Strata 0.2.28, llama.cpp 1.1.1,
+  Ollama 0.40.21, llama-modchip 3.4.0, KoboldCpp 1.126.2, Lemonade 2026.50.7
+  and TurboFieldfare 0.10.1. (#325, #332)
+  - Strata's SYCL build runs on Windows too.
+  - The llama.cpp and Ollama cards give the versions Qwen4 needs, v1.1.1
+    (build b12969) and 0.40.21.
+  - colibri ships a linux-aarch64 archive.
+
 ### Fixed
+
+- Artificial Analysis scores are read live again. The leaderboard page
+  started listing AA's articles, whose titles name every index version from
+  v4.1 to v5, so the version check saw five versions and every fetch fell
+  back to the 2026-10-27 snapshot, 87 scores instead of 132. The version now
+  comes from the index record, which says v5.0.2. (#331)
+- `--vram`, `--bandwidth`, `--ram-bandwidth`, `--min-speed` and
+  `--min-params` refuse `nan` and `inf`. `--vram nan` crashed with a
+  traceback, and `--bandwidth nan` printed `nan GB/s`. (#323)
+- A downloaded index that decodes but cannot be turned into models is no
+  longer cached. It used to be saved first, so every later run, offline ones
+  too, failed on the same file until it was deleted by hand. Such a cached
+  file is now skipped. (#324)
 
 - A GGUF that leaves Qwen3.8-Flash-Next's n-gram table out is no longer
   estimated as if the table were in it. whichllm took the table's 28.8 GB
@@ -15,7 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   table alone ranked as a model at 888 tok/s on a 16 GB GPU. A file named
   `noPLE`, or one the table would nearly fill, now counts in full, and a
   file of the table alone (`-PLE-`, a split part in an `ngram/` folder) is
-  no longer a quant of the model.
+  no longer a quant of the model. (#321)
 - Qwen4 files whose n-gram table ships apart are counted in full (#328).
   ISTA-DASLab publishes part 1 of each split with the 20.5B table in an
   `ngram/` folder, and whichllm took a table out of its 13.4 GB IQ2_S and
@@ -23,23 +57,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   whose other parts are not published under its name, or a file next to a
   table file (`ngram`, `engram`, `-PLE`, a `.gguf_file`, or a shared table
   part), now stays resident whole, unless the repository marks its builds
-  without the table `noPLE` as agentionai does. A split file whose part is the size
-  of the table alone has exactly that part left on disk, which corrects
-  Unsloth's Qwen4, Flash-Next and DeepSeek V4.1 files by up to 50 GB. The
-  index keeps these split parts and table files for models with a lookup
-  table.
+  without the table `noPLE` as agentionai does. A split file whose part is
+  the size of the table alone has exactly that part left on disk, which
+  corrects Unsloth's Qwen4, Flash-Next and DeepSeek V4.1 files by up to
+  50 GB. The index keeps these split parts and table files for models with a
+  lookup table. (#329, #333)
 - A row whose file needs a separate table file says so. The llama.cpp
   command gains `--ple` with the smallest table file at 4.25 bits or more,
   with a note on downloading it, since `-hf` fetches only the model file, and
   `whichllm run` stops with that download command instead of starting
-  llama.cpp without the table.
+  llama.cpp without the table. (#329)
 - A parameter count read from a name like `Qwen4-35B-A3B` no longer loses
   the table a second time. Qwen counts Qwen4 at 35B next to its 20.5B table,
   while GGUF metadata counts 56.4B with it, and whichllm took the table out
   of both. The 35B uploads read 14.5B resident and 1.0B active, so a token
   read 7% of the file instead of 11%. The size in a name decides whether the
   count includes the table, and without one the routed experts do, which
-  also puts agentionai's Gyro back at Flash-Next's 7.3B active.
+  also puts agentionai's Gyro back at Flash-Next's 7.3B active. (#329)
 
 ## [0.6.9] - 2026-11-19
 
