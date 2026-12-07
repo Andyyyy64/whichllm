@@ -19,10 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Qwen4 files whose n-gram table ships apart are counted in full (#328).
   ISTA-DASLab publishes part 1 of each split with the 20.5B table in an
   `ngram/` folder, and whichllm took a table out of its 13.4 GB IQ2_S and
-  booked 1.9 GB. A split file whose other parts are not published under its
-  name, or a file next to a table file (`ngram`, `engram`, `-PLE`, a
-  `.gguf_file`, or a shared table part) of a repository whose size is still
-  an estimate, now stays resident whole. A split file whose part is the size
+  booked 1.9 GB, as it did anik-jha's 13.4 GB REAP50 file. A split file
+  whose other parts are not published under its name, or a file next to a
+  table file (`ngram`, `engram`, `-PLE`, a `.gguf_file`, or a shared table
+  part), now stays resident whole, unless the repository marks its builds
+  without the table `noPLE` as agentionai does. A split file whose part is the size
   of the table alone has exactly that part left on disk, which corrects
   Unsloth's Qwen4, Flash-Next and DeepSeek V4.1 files by up to 50 GB. The
   index keeps these split parts and table files for models with a lookup
