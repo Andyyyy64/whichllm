@@ -93,6 +93,7 @@ _FRONTIER_MODEL_IDS = (
     "zai-org/GLM-4.5",
     "zai-org/GLM-4.5-Air",
     # Open-weight mid-size frontier
+    "Qwen/Qwen4-35B-A3B",
     "Qwen/Qwen3.8-27B",
     "Qwen/Qwen3.6-27B",
     "Qwen/Qwen3.6-35B-A3B",

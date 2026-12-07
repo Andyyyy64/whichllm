@@ -6,13 +6,14 @@
   "evidence": "documented",
   "upstream": {
     "github": "JustVugg/colibri",
-    "version": "2.1.0",
-    "released_at": "2026-10-31",
+    "version": "2.4.0",
+    "released_at": "2026-12-06",
     "status": "active"
   },
-  "checked_at": "2026-11-04",
+  "checked_at": "2026-12-07",
   "sources": [
     "https://github.com/JustVugg/colibri/blob/main/README.md",
+    "https://github.com/JustVugg/colibri/releases/tag/v2.4.0",
     "https://github.com/JustVugg/colibri/blob/main/c/setup_catalog.py",
     "https://github.com/JustVugg/colibri/blob/main/c/setup_flow.py",
     "https://github.com/JustVugg/colibri/blob/main/docs/quickstart.md",
@@ -24,7 +25,7 @@
     "https://github.com/JustVugg/colibri/blob/main/docs/glm53-flash.md"
   ],
   "platforms": [
-    {"os": ["linux", "windows"], "accel": "cpu", "requires_avx2": true, "note": "the prebuilt engines are x86-64-v3; a source build runs without AVX2"},
+    {"os": ["linux", "windows"], "accel": "cpu", "requires_avx2": true, "note": "the prebuilt engines are x86-64-v3, with a linux-aarch64 archive since 2.2.0 for the Raspberry Pi 4 and 5, Graviton and Ampere; a source build runs without AVX2"},
     {"os": ["darwin"], "accel": "cpu", "note": "Apple silicon"},
     {"os": ["linux", "windows"], "accel": "vulkan", "note": "any Vulkan 1.2 GPU"},
     {"os": ["linux"], "accel": "cuda", "note": "built from source with the CUDA toolkit"},

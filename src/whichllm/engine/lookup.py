@@ -1,18 +1,22 @@
 """Lookup tables that runtimes read a row at a time instead of keeping resident.
 
 Some models carry very large embedding tables that each token reads only a
-few rows of: Qwen3.8-Flash-Next's per-layer n-gram table (51.2B parameters)
-and DeepSeek V4.1's Engram tables (196.6B). llama.cpp keeps such a tensor
-memory-mapped on disk and reads the rows it needs (``--lazy-mode``, on by
-default for tensors over 4 GiB), so the table needs disk space but neither
-VRAM nor RAM, and adds nothing to what a token reads from memory.
+few rows of: Qwen3.8-Flash-Next's per-layer n-gram table (51.2B parameters),
+Qwen4's (20.5B) and DeepSeek V4.1's Engram tables (196.6B). llama.cpp keeps
+such a tensor memory-mapped on disk and reads the rows it needs
+(``--lazy-mode``, on by default for tensors over 4 GiB), so the table needs
+disk space but neither VRAM nor RAM, and adds nothing to what a token reads
+from memory.
+
+Uploads ship the table three ways: inside the model's file, as the last part
+of a split file, or as a file of its own that llama.cpp is given with
+``--ple`` next to a file that leaves the table out.
 """
 
 from __future__ import annotations
 
-import re
-
-from whichllm.models.types import ModelInfo
+from whichllm.models.gguf import NO_LOOKUP_TABLE_RE
+from whichllm.models.types import GGUFVariant, LookupFile, ModelInfo
 
 # llama.cpp's --lazy-mode auto leaves tensors over 4 GiB on disk.
 _LAZY_MIN_BYTES = 4 * 1024**3
@@ -23,11 +27,24 @@ _MIN_BYTES_PER_PARAM = 4.5 / 8
 # the table would fill past this share does not hold it: the table ships as a
 # file of its own, or the file is the table alone.
 _MAX_FILE_SHARE = 0.9
-# A file named as one without the table (agentionai's Gyro "-noPLE" builds,
-# run with --ple and a table file of their own).
-_NO_TABLE_RE = re.compile(
-    r"(?:^|[-_./])no(?:ple|ngram|engram)(?:[-_./]|$)", re.IGNORECASE
-)
+# Bits per parameter of the formats a table part comes in: IQ4_XS, IQ4_NL or
+# Q4_0, Q5_0, Q5_1, Q6_K, Q8_0 and BF16. A part that is the table alone is the
+# table's tensor at one of them plus a small GGUF header: the table parts of
+# Unsloth, ISTA-DASLab, AtomicChat, orcarouter and janghaneul come within
+# 12 MB of it, while parts of weights land 54 MB or more away.
+_TABLE_PART_BITS = (4.25, 4.5, 5.5, 6.0, 6.5625, 8.5, 16.0)
+_TABLE_PART_SLACK = 16 * 1024**2
+_TABLE_PART_SHARE = 0.0002
+# How far a parameter count may sit from the size in a name, or from that
+# size plus the table, and still read as one of the two (Qwen4's 35B is
+# 35.9B with its MTP head).
+_NAME_SIZE_SLACK = 0.08
+# Routed experts make up at least this share of a lookup model without its
+# table (Qwen4 90%, Flash-Next 96%, DeepSeek V4.1 97%).
+_MIN_ROUTED_SHARE_OF_MODEL = 0.85
+# A pruned upload keeps at least this share of the routed experts (REAP 25%
+# and 50%, FangZhangTNS's 192 and 256 of 512).
+_MIN_PRUNED_SHARE = 0.3
 
 
 def lookup_params(model: ModelInfo) -> int:
@@ -39,6 +56,50 @@ def lookup_params(model: ModelInfo) -> int:
     return params
 
 
+def counts_lookup_table(model: ModelInfo) -> bool:
+    """True when ``model.parameter_count`` includes its lookup table.
+
+    Uploads disagree. GGUF metadata counts the table (bartowski's Qwen4 at
+    56.4B), while a size taken from the name leaves it out the way Qwen counts
+    the model (Qwen4-35B-A3B at 35B, next to a 20.5B table), and so does
+    agentionai's Gyro (125.7B of Flash-Next's 176.9B). A size in the name
+    settles it: the count sits near that size, or near the size plus the
+    table. Without one, a count just above the routed experts the shape
+    declares is the whole model without its table (routed experts are 90 to
+    97% of Qwen4, Flash-Next and DeepSeek V4.1 without it). Any other count
+    includes the table unless taking it out leaves less than a pruned model
+    keeps of the experts: FangZhangTNS's 256-of-512-expert Flash-Next counts
+    116.5B with the table, Gyro-Coder 65.3B without it.
+    """
+    params = lookup_params(model)
+    count = model.parameter_count
+    if not params:
+        return True
+    from whichllm.models.parameters import _extract_size_hint_from_id
+
+    size = _extract_size_hint_from_id(model.id)
+    if size:
+        if abs(count - (size + params)) <= (size + params) * _NAME_SIZE_SLACK:
+            return True
+        if abs(count - size) <= size * _NAME_SIZE_SLACK:
+            return False
+    from whichllm.engine.moe import routed_expert_params
+
+    routed = routed_expert_params(model)
+    if routed is None:
+        return True
+    if routed <= count <= routed / _MIN_ROUTED_SHARE_OF_MODEL:
+        return False
+    return count - params >= routed * _MIN_PRUNED_SHARE
+
+
+def table_free_params(model: ModelInfo) -> int:
+    """The model's parameters outside its lookup table."""
+    if counts_lookup_table(model):
+        return model.parameter_count - lookup_params(model)
+    return model.parameter_count
+
+
 def lazy_lookup_params(model: ModelInfo) -> int:
     """Lookup parameters a runtime leaves on disk, 0 when it keeps them."""
     params = lookup_params(model)
@@ -47,30 +108,116 @@ def lazy_lookup_params(model: ModelInfo) -> int:
     return params
 
 
-def lazy_lookup_bytes(model: ModelInfo, file_bytes: int, filename: str = "") -> int:
+def _is_table_size(params: int, size: int | None) -> bool:
+    """True when ``size`` is the table's alone in one of its formats."""
+    if not size:
+        return False
+    for bits in _TABLE_PART_BITS:
+        expected = params * bits / 8
+        if abs(size - expected) <= _TABLE_PART_SLACK + expected * _TABLE_PART_SHARE:
+            return True
+    return False
+
+
+def _table_part(params: int, variant: GGUFVariant) -> int:
+    """Size of the part of a split file that is the table alone, else 0.
+
+    Part 1 holds the file's metadata and is never the table.
+    """
+    for size in variant.part_bytes[1:]:
+        if _is_table_size(params, size):
+            return size
+    return 0
+
+
+def _marks_table_free_builds(model: ModelInfo) -> bool:
+    """True when the repository names its builds without the table "noPLE"."""
+    return any(NO_LOOKUP_TABLE_RE.search(v.filename) for v in model.gguf_variants)
+
+
+def lazy_lookup_bytes(
+    model: ModelInfo, file_bytes: int, variant: GGUFVariant | None = None
+) -> int:
     """Bytes of ``file_bytes`` that are lookup tables left on disk.
 
-    A file named as one without the table, or one the table would nearly
-    fill, holds none of it and stays resident whole.
+    A file named as one without the table, a split file whose other parts
+    ship elsewhere, a file in a repository that ships the table on its own,
+    and one the table would nearly fill hold none of it and stay resident
+    whole. A split file with a part of the table's size holds the table
+    there.
     """
     params = lazy_lookup_params(model)
-    if not params or file_bytes <= 0 or _NO_TABLE_RE.search(filename):
+    if not params or file_bytes <= 0:
         return 0
-    per_param = max(file_bytes / model.parameter_count, _MIN_BYTES_PER_PARAM)
+    if variant is not None:
+        if NO_LOOKUP_TABLE_RE.search(variant.filename) or variant.parts_missing:
+            return 0
+        table = _table_part(params, variant)
+        if table:
+            return min(table, file_bytes)
+        # A repository that ships the table as a file of its own publishes
+        # the model without it, unless it marks those builds "noPLE" and
+        # keeps whole ones next to them, as agentionai does. anik-jha's
+        # 13.4 GB REAP50 file next to its ".gguf_file" table read 1.9 GB.
+        if model.lookup_files and not _marks_table_free_builds(model):
+            return 0
+    total = table_free_params(model) + params
+    per_param = max(file_bytes / total, _MIN_BYTES_PER_PARAM)
     table = int(params * per_param)
     if table > file_bytes * _MAX_FILE_SHARE:
         return 0
     return table
 
 
+def separate_lookup_file(
+    model: ModelInfo, variant: GGUFVariant | None
+) -> LookupFile | None:
+    """The table file llama.cpp needs with ``--ple`` next to ``variant``.
+
+    None when the variant's own files hold the table, or when the repository
+    has no file of the table alone (``leaves_lookup_out`` tells those apart).
+    The smallest table file at 4.25 bits or more is the one named: those
+    formats differ little next to the error of the weights around them, and
+    barozp's 2-bit copy would cost more.
+    """
+    if not model.lookup_files or not leaves_lookup_out(model, variant):
+        return None
+    floor = lazy_lookup_params(model) * min(_TABLE_PART_BITS) / 8 - _TABLE_PART_SLACK
+
+    def preference(table: LookupFile) -> tuple[bool, float]:
+        size = table.file_size_bytes
+        if not size:
+            return (True, float("inf"))
+        return (size < floor, size)
+
+    return min(model.lookup_files, key=preference)
+
+
+def leaves_lookup_out(model: ModelInfo, variant: GGUFVariant | None) -> bool:
+    """True when ``variant``'s files leave out a table the model needs."""
+    if variant is None or not lazy_lookup_params(model):
+        return False
+    if NO_LOOKUP_TABLE_RE.search(variant.filename) or variant.parts_missing:
+        return True
+    if not model.lookup_files:
+        return False
+    return lazy_lookup_bytes(model, variant.file_size_bytes, variant) == 0
+
+
 def resident_params(model: ModelInfo) -> int:
     """Parameters a runtime keeps in VRAM or RAM."""
-    return model.parameter_count - lazy_lookup_params(model)
+    if not lazy_lookup_params(model):
+        return model.parameter_count
+    return table_free_params(model)
 
 
 __all__ = [
+    "counts_lookup_table",
     "lazy_lookup_bytes",
     "lazy_lookup_params",
+    "leaves_lookup_out",
     "lookup_params",
     "resident_params",
+    "separate_lookup_file",
+    "table_free_params",
 ]

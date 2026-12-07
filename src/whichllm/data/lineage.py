@@ -13,6 +13,9 @@
 MODEL_LINEAGE_VERSIONS: dict[str, list[tuple[str, int]]] = {
     "qwen": [
         # ordered newest -> oldest so the bonus reflects the strongest claim
+        # Qwen4 shares the newest step: a ninth would lower every other Qwen
+        # generation's bonus and reorder rankings without new evidence on them.
+        (r"qwen4", 8),
         (r"qwen3\.8", 8),
         (r"qwen3\.6", 7),
         (r"qwen3\.5", 6),

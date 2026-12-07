@@ -6,11 +6,11 @@
   "evidence": "documented",
   "upstream": {
     "github": "synchopate/llama-modchip",
-    "version": "3.0",
-    "released_at": "2026-11-16",
+    "version": "3.4.0",
+    "released_at": "2026-12-06",
     "status": "active"
   },
-  "checked_at": "2026-11-19",
+  "checked_at": "2026-12-07",
   "sources": [
     "https://github.com/synchopate/llama-modchip",
     "https://github.com/synchopate/llama-modchip/blob/main/install.sh",
@@ -22,7 +22,7 @@
     "https://github.com/synchopate/llama-modchip/blob/main/gateway/sse_gateway.py",
     "https://github.com/synchopate/llama-modchip/blob/main/scripts/build_zen5_llama.sh",
     "https://github.com/synchopate/llama-modchip/blob/main/patches/llama-modchip-v3.0.patch",
-    "https://github.com/synchopate/llama-modchip/releases/tag/v3.0"
+    "https://github.com/synchopate/llama-modchip/releases/tag/v3.3.0"
   ],
   "platforms": [
     {

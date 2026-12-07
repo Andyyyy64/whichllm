@@ -572,7 +572,7 @@ wheels = [
 
 [[package]]
 name = "whichllm"
-version = "0.6.9"
+version = "0.6.10"
 source = { editable = "." }
 dependencies = [
     { name = "dbgpu", extra = ["fuzz"] },

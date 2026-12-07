@@ -6,11 +6,11 @@
   "evidence": "community",
   "upstream": {
     "github": "ollama/ollama",
-    "version": "0.40.16",
-    "released_at": "2026-11-09",
+    "version": "0.40.21",
+    "released_at": "2026-12-04",
     "status": "active"
   },
-  "checked_at": "2026-11-11",
+  "checked_at": "2026-12-07",
   "sources": [
     "https://github.com/ollama/ollama/releases/tag/v0.30.0",
     "https://github.com/ollama/ollama/releases/tag/v0.40.0",
@@ -96,5 +96,5 @@
   "version_args": [
     "--version"
   ],
-  "note": "Since 0.30 Ollama runs GGUF models on a pinned build of the upstream llama-server, which picks the GPU and CPU split itself."
+  "note": "Since 0.30 Ollama runs GGUF models on a pinned build of the upstream llama-server, which picks the GPU and CPU split itself. Qwen4 needs 0.40.21 or newer."
 }

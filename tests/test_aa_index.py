@@ -37,14 +37,16 @@ from whichllm.models.benchmark_sources.aa_index import (
 from whichllm.models.benchmark_sources.types import ExtractionFailed
 
 
-def _rsc_page(records: list[dict], version: str | None = AA_INDEX_VERSION) -> str:
+def _rsc_page(
+    records: list[dict], version: str | None = AA_INDEX_VERSION, extra: str = ""
+) -> str:
     """Build a minimal HTML page that embeds ``records`` the way the live
     artificialanalysis.ai App Router page does: as a JSON-string-escaped
     fragment inside ``self.__next_f.push([n, "..."])``."""
     # The fragment is an arbitrary slice of the RSC stream; the scraper only
     # cares that it contains the "name"/"intelligenceIndex" key pairs and the
     # index version the page reports.
-    fragment = (
+    fragment = extra + (
         ""
         if version is None
         else ('{"name":"Artificial Analysis Intelligence Index v%s"},' % version)
@@ -142,6 +144,23 @@ def test_fetch_uses_snapshot_for_other_or_unknown_index_version(version):
     # through the v4.3.2 bounds.
     page = _rsc_page([{"name": "Qwen3 14B (Reasoning)", "index": 29.9}], version)
     assert _run_fetch(page) == get_aa_curated_fallback()
+
+
+def test_article_titles_on_the_page_do_not_hide_the_index_version():
+    # Since 2026-12-07 the leaderboard lists AA's articles, whose titles name
+    # v4.1 to v5. The index record still says v5.0.2, and its values convert.
+    titles = "".join(
+        '{"slug":"a","title":"Announcing the Artificial Analysis Intelligence Index v%s"},'
+        % v
+        for v in ("4.1", "4.2", "4.3", "5")
+    )
+    page = _rsc_page(
+        [{"name": "Qwen3.8 27B (Xhigh)", "index": 20.1}], "5.0.2", extra=titles
+    )
+
+    assert _run_fetch(page)["Qwen/Qwen3.8-27B"] == _normalize_aa_index(
+        _V5_SLOPE * 20.1 + _V5_INTERCEPT
+    )
 
 
 def test_v5_pairs_stay_near_the_fit():

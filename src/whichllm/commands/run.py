@@ -265,6 +265,18 @@ def _llama_cli_args(
     -m instead of downloading the -hf source.
     """
     recipe = build_recipe(picked, context_length) if picked is not None else None
+    if (
+        recipe is not None
+        and recipe.lookup_file
+        and not Path(recipe.lookup_file).is_file()
+    ):
+        # llama.cpp does not start without the table, and -hf does not fetch it.
+        console.print(
+            f"[red]Error:[/] this file needs {escape(recipe.lookup_file)} next to it. "
+            f"Download it into this folder first:\n  hf download {escape(recipe.gguf_repo)} "
+            f"{escape(recipe.lookup_file)} --local-dir ."
+        )
+        raise typer.Exit(code=1)
     if recipe is not None:
         args = recipe.llama_cpp.split()[1:]
     else:

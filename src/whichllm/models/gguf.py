@@ -6,7 +6,7 @@ import re
 from collections.abc import Mapping
 
 from whichllm.constants import DEFAULT_BYTES_PER_WEIGHT, QUANT_BYTES_PER_WEIGHT
-from whichllm.models.types import GGUFVariant
+from whichllm.models.types import GGUFVariant, LookupFile
 
 _GGUF_SPLIT_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.IGNORECASE)
 # Files published next to the weights that are not the model: vision
@@ -17,6 +17,11 @@ _GGUF_SPLIT_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.IGNORECASE)
 _AUXILIARY_GGUF_RE = re.compile(
     r"mmproj|(?:^|[-_./])(?:dflash\d*|dspark|draft|engram|ngram|ple)(?:[-_./]|$)",
     re.IGNORECASE,
+)
+# A file named as one without the lookup table (agentionai's "-noPLE" builds,
+# run with --ple and a table file of their own).
+NO_LOOKUP_TABLE_RE = re.compile(
+    r"(?:^|[-_./])no(?:ple|ngram|engram)(?:[-_./]|$)", re.IGNORECASE
 )
 # No quant of a whole model is this small (IQ1_S is about 1.6 bits per
 # weight), so a real file below it holds something else.
@@ -106,8 +111,8 @@ def _extract_gguf_variants(data: dict, param_count: int) -> list[GGUFVariant]:
     models are not the model's weights, and neither is a file too small to
     hold it.
     """
-    # quant -> file stem (split suffix removed) -> [size, size missing, file]
-    files: dict[str, dict[str, list]] = {}
+    # quant -> file stem (split suffix removed) -> its parts
+    files: dict[str, dict[str, _Download]] = {}
     siblings = data.get("siblings", []) or []
     for sib in siblings:
         fname = sib.get("rfilename", "")
@@ -118,38 +123,121 @@ def _extract_gguf_variants(data: dict, param_count: int) -> list[GGUFVariant]:
         quant = _extract_quant_type(fname)
         if quant == "unknown":
             continue
-        size = sib.get("size", 0)
-        missing = not isinstance(size, int) or isinstance(size, bool) or size <= 0
-        entry = files.setdefault(quant, {}).setdefault(
-            _GGUF_SPLIT_RE.sub("", fname), [0, False, fname]
+        download = files.setdefault(quant, {}).setdefault(
+            _GGUF_SPLIT_RE.sub("", fname), _Download(fname)
         )
-        entry[0] += 0 if missing else size
-        entry[1] = entry[1] or missing
-        # The file to download: part 1 of a split file.
-        if _split_part(fname) < _split_part(entry[2]):
-            entry[2] = fname
+        download.add(fname, _sibling_size(sib))
 
     gguf_variants = []
     for quant, stems in files.items():
         candidates = [
-            entry
-            for entry in stems.values()
+            download
+            for download in stems.values()
             # A draft, LoRA or MTP head published next to the weights.
-            if entry[1] or holds_the_whole_model(entry[0], quant, param_count)
+            if download.size_missing
+            or holds_the_whole_model(download.size, quant, param_count)
         ]
         if not candidates:
             continue
         # A single file before a split one, else the first listed.
-        size, missing, filename = min(candidates, key=lambda e: _split_part(e[2]) > 0)
-        is_estimated = missing or size <= 0
+        download = min(candidates, key=lambda d: _split_part(d.filename) > 0)
+        is_estimated = download.size_missing or download.size <= 0
         gguf_variants.append(
             GGUFVariant(
-                filename=filename,
+                filename=download.filename,
                 quant_type=quant,
                 file_size_bytes=(
-                    _estimate_gguf_size(param_count, quant) if is_estimated else size
+                    _estimate_gguf_size(param_count, quant)
+                    if is_estimated
+                    else download.size
                 ),
                 is_estimated=is_estimated,
+                parts_missing=download.parts_missing,
+                part_bytes=download.part_bytes,
             )
         )
     return gguf_variants
+
+
+def _sibling_size(sib: dict) -> int | None:
+    size = sib.get("size")
+    if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+        return None
+    return size
+
+
+class _Download:
+    """One file, or the parts of one split file, as the repository lists it."""
+
+    def __init__(self, filename: str) -> None:
+        # The file to download: part 1 of a split file.
+        self.filename = filename
+        self.total = _split_total(filename)
+        self.parts: dict[int, int | None] = {}
+
+    def add(self, filename: str, size: int | None) -> None:
+        self.parts[_split_part(filename)] = size
+        if _split_part(filename) < _split_part(self.filename):
+            self.filename = filename
+
+    @property
+    def size(self) -> int:
+        return sum(size for size in self.parts.values() if size)
+
+    @property
+    def size_missing(self) -> bool:
+        return any(size is None for size in self.parts.values())
+
+    @property
+    def parts_missing(self) -> bool:
+        return self.total > 1 and len(self.parts) < self.total
+
+    @property
+    def part_bytes(self) -> tuple[int, ...]:
+        """The sizes of a complete split file's parts, when all are known."""
+        if self.total < 2 or self.parts_missing or self.size_missing:
+            return ()
+        return tuple(self.parts[n] or 0 for n in sorted(self.parts))
+
+
+def _split_total(filename: str) -> int:
+    """0 for a single file, else how many parts a split GGUF has."""
+    match = _GGUF_SPLIT_RE.search(filename)
+    return int(match.group(2)) if match else 0
+
+
+# A file that holds a lookup table: an "engram" or "ngram" file or folder, or
+# agentionai's "-PLE" file. Unsloth publishes spare copies of the table as
+# ".gguf_file" so that "-hf repo:quant" does not take them for the model.
+_LOOKUP_FILE_RE = re.compile(r"(?:^|[-_./])(?:engram|ngram|ple)(?:[-_./]|$)", re.I)
+_LOOKUP_FILE_SUFFIXES = (".gguf", ".gguf_file")
+
+
+def extract_lookup_files(data: dict) -> tuple[LookupFile, ...]:
+    """Files of a repository that hold a lookup table and nothing else.
+
+    Besides the files named as tables, the last part of a split file whose
+    first part is missing counts: AmSach's Qwen4 builds share one
+    "-00002-of-00002" table part between files published as part 1 only.
+    """
+    tables: list[LookupFile] = []
+    parts: dict[str, dict[int, tuple[str, int | None]]] = {}
+    for sib in data.get("siblings", []) or []:
+        fname = sib.get("rfilename", "")
+        if fname.startswith(".") or not fname.lower().endswith(_LOOKUP_FILE_SUFFIXES):
+            continue
+        if "mmproj" in fname.lower() or NO_LOOKUP_TABLE_RE.search(fname):
+            continue
+        size = _sibling_size(sib)
+        if _LOOKUP_FILE_RE.search(fname):
+            tables.append(LookupFile(fname, size))
+        elif _split_total(fname) > 1:
+            parts.setdefault(_GGUF_SPLIT_RE.sub("", fname), {})[_split_part(fname)] = (
+                fname,
+                size,
+            )
+    for stem_parts in parts.values():
+        last = max(stem_parts)
+        if 1 not in stem_parts and last == _split_total(stem_parts[last][0]):
+            tables.append(LookupFile(*stem_parts[last]))
+    return tuple(tables)

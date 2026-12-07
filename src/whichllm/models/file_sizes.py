@@ -24,10 +24,10 @@ from dataclasses import dataclass
 import httpx
 
 from whichllm.engine.quantization import infer_non_gguf_quant_type
-from whichllm.models.gguf import _extract_gguf_variants
+from whichllm.models.gguf import _extract_gguf_variants, extract_lookup_files
 from whichllm.models.hf import _hf_api_url, _hf_headers
 from whichllm.models.http import get_with_retries
-from whichllm.models.types import ModelInfo
+from whichllm.models.types import LookupFile, ModelInfo
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +60,21 @@ def _needs_size(model: ModelInfo) -> bool:
     return is_quantized_checkpoint(model) and not model.weight_bytes
 
 
+def _lookup_parts_unread(model: ModelInfo, prior: dict) -> bool:
+    """True for a model with a lookup table whose sizes predate table files.
+
+    Indexes before 0.6.10 kept neither the last part of a split file nor the
+    repository's table files, so such an entry is read once more.
+    """
+    from whichllm.engine.lookup import lazy_lookup_params
+
+    return bool(
+        model.gguf_variants
+        and lazy_lookup_params(model)
+        and "lookup_files" not in prior
+    )
+
+
 def _reuse(model: ModelInfo, prior: dict) -> bool:
     """Copy sizes from the previous index's entry for this repo, if they fit."""
     if not model.gguf_variants:
@@ -68,12 +83,24 @@ def _reuse(model: ModelInfo, prior: dict) -> bool:
     variants = prior.get("gguf_variants") or []
     if not variants or any(v.get("is_estimated") for v in variants):
         return False
-    sizes = {v["filename"]: v["file_size_bytes"] for v in variants}
+    sizes = {v["filename"]: v for v in variants}
     if not all(v.filename in sizes for v in model.gguf_variants):
         return False
     for variant in model.gguf_variants:
-        variant.file_size_bytes = sizes[variant.filename]
+        prior_variant = sizes[variant.filename]
+        variant.file_size_bytes = prior_variant["file_size_bytes"]
         variant.is_estimated = False
+        parts = prior_variant.get("part_bytes")
+        variant.part_bytes = tuple(parts) if isinstance(parts, list) else ()
+    table_sizes = {
+        f.get("filename"): f.get("file_size_bytes")
+        for f in prior.get("lookup_files") or []
+        if isinstance(f, dict)
+    }
+    model.lookup_files = tuple(
+        LookupFile(f.filename, f.file_size_bytes or table_sizes.get(f.filename))
+        for f in model.lookup_files
+    )
     return True
 
 
@@ -101,6 +128,7 @@ def _apply_sizes(model: ModelInfo, data: dict) -> bool:
         if not variants or any(v.is_estimated for v in variants):
             return False
         model.gguf_variants = variants
+        model.lookup_files = extract_lookup_files(data)
         return True
     model.weight_bytes = _checkpoint_bytes(data) or None
     return model.weight_bytes is not None
@@ -120,7 +148,12 @@ async def fill_file_sizes(
         if not _needs_size(model):
             continue
         prior = known.get(model.id)
-        if prior and model.sha == prior["sha"] and _reuse(model, prior):
+        if (
+            prior
+            and model.sha == prior["sha"]
+            and not _lookup_parts_unread(model, prior)
+            and _reuse(model, prior)
+        ):
             report.reused += 1
         else:
             todo.append(model)
