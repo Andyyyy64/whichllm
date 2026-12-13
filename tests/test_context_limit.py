@@ -16,7 +16,10 @@ from whichllm.engine.context import (
     max_context_tokens,
     model_context_limit,
 )
+from whichllm.engine.vram import estimate_vram
+from whichllm.hardware.types import GPUInfo, HardwareInfo
 from whichllm.models.shape import parse_model_shape
+from whichllm.models.types import ModelInfo
 
 _ARCHETYPES = {a.id: a for a in H.load_spec()[0]}
 
@@ -42,6 +45,28 @@ def test_the_answer_is_the_edge_of_the_same_placement(archetype):
                 row.model, row.gguf_variant, hardware, tokens + 1024
             )
             assert not past.can_run or _placement(past) != _placement(row), row.model.id
+
+
+@pytest.mark.parametrize("fits", [62464, 63488, 64000])
+def test_context_limit_between_steps(fits):
+    start = 4096
+    model = ModelInfo(
+        id="test/model",
+        family_id="test/model",
+        name="model",
+        parameter_count=7_000_000_000,
+        context_length=64000,
+    )
+    gpu = GPUInfo(
+        name="Test GPU",
+        vendor="nvidia",
+        vram_bytes=estimate_vram(model, None, fits),
+    )
+    hardware = HardwareInfo(gpus=[gpu], ram_bytes=32 * 1024**3)
+    row = check_compatibility(model, None, hardware, start)
+
+    assert row.fit_type == "full_gpu"
+    assert max_context_tokens(row, hardware, start) == fits
 
 
 def test_a_model_that_fits_whole_shows_its_limit():
