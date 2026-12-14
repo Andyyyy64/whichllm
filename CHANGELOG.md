@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- A layer split's speed is taken relative to the card the estimate is made
+  on, the one with the most memory. It was taken relative to the fastest
+  card, so when the larger card is the slower one the split was shown far too
+  slow: an RTX 4060 Ti 16 GB next to an RTX 3080 got 0.47x the 4060 Ti's own
+  speed for a split that reads 1.25x as fast. Qwen3.8-27B then ranked at
+  Q3_K_M on the 4060 Ti alone instead of Q5_K_M across both. Two cards with
+  the same memory, such as an RTX 3090 and an RTX 4090, also gave the same
+  split a different speed depending on which one was listed first.
+
 ## [0.6.10] - 2026-12-07
 
 ### Added

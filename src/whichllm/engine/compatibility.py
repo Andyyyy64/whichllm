@@ -351,22 +351,30 @@ def _attach_device_split(
     return replace(placement, devices=plan.devices)
 
 
-def _multi_gpu_speed_factor(gpus: list[GPUInfo], available: list[int]) -> float:
-    """Decode speed of a layer split relative to reading it all on the best card.
+def _multi_gpu_speed_factor(
+    gpus: list[GPUInfo], available: list[int], reference: GPUInfo
+) -> float:
+    """Decode speed of a layer split relative to reading it all on ``reference``.
 
     llama.cpp splits layers in proportion to each card's free memory, and a
     token reads every card's share in turn, so the time is the sum of
     share / bandwidth. Two identical cards run about as fast as one would if
     the model fit; a slower second card drags in proportion to its share.
+
+    ``reference`` is the card with the most memory, the one the ranking
+    estimates the speed on. It is not always the fastest: an RTX 4060 Ti
+    16 GB reads at well under half the rate of the RTX 3080 next to it, and
+    their split is then faster than the larger card alone.
     """
     bandwidths = [gpu.memory_bandwidth_gbps for gpu in gpus]
     total = sum(available)
-    if total <= 0 or not all(bandwidths):
+    if total <= 0 or not all(bandwidths) or not reference.memory_bandwidth_gbps:
         return _MULTI_GPU_UNKNOWN_SPEED_FACTOR
     split_time = sum(
         share / total / bw for share, bw in zip(available, bandwidths, strict=True)
     )
-    return min(1.0, (1.0 / max(bandwidths)) / split_time) * _MULTI_GPU_SYNC_FACTOR
+    reference_time = 1.0 / reference.memory_bandwidth_gbps
+    return reference_time / split_time * _MULTI_GPU_SYNC_FACTOR
 
 
 def _expert_offload_note(placement: Placement) -> str:
@@ -441,7 +449,7 @@ def check_compatibility(
             # Even shares, read at a layer split's speed: tensor parallelism
             # reads them at once, which the estimate leaves out.
             multi_gpu_speed_factor = _multi_gpu_speed_factor(
-                multi_gpu.gpus, [1] * len(multi_gpu.gpus)
+                multi_gpu.gpus, [1] * len(multi_gpu.gpus), best_gpu
             )
     else:
         multi_gpu = _multi_gpu_fit_budget(
@@ -454,7 +462,7 @@ def check_compatibility(
         )
         if multi_gpu.uses_multi_gpu:
             multi_gpu_speed_factor = _multi_gpu_speed_factor(
-                multi_gpu.gpus, multi_gpu.available
+                multi_gpu.gpus, multi_gpu.available, best_gpu
             )
     fit_vram_available = multi_gpu.fit_vram_available
     uses_multi_gpu = multi_gpu.uses_multi_gpu
