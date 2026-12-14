@@ -134,6 +134,10 @@ its BIOS carve-out plus the GTT, the system RAM the amdgpu driver lets it map
 aperture means whichllm uses the system memory pool for fit checks instead of
 treating it as a tiny discrete GPU.
 
+Next to a card with VRAM of its own, an APU with a carve-out under 2 GB is
+left out of the fit, GTT or not: the model runs on the card. An APU with a
+larger carve-out stays in.
+
 ## Intel
 
 Intel integrated GPUs are detected on Linux through `lspci` or sysfs, and on

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import platform
 
-from whichllm.hardware.amd import detect_amd_gpus
+from whichllm.hardware.amd import apus_yield_to_dedicated_gpus, detect_amd_gpus
 from whichllm.hardware.apple import detect_apple_gpu, detect_apple_gpu_linux
 from whichllm.hardware.cpu import detect_avx_support, detect_cpu_cores, detect_cpu_name
 from whichllm.hardware.intel import detect_intel_gpus
@@ -35,6 +35,7 @@ def detect_hardware() -> HardwareInfo:
         gpus.extend(detect_amd_gpus())
         gpus.extend(detect_intel_gpus())
         gpus.extend(detect_apple_gpu_linux())
+        apus_yield_to_dedicated_gpus(gpus)
     if os_name == "darwin":
         gpus.extend(detect_apple_gpu())
     if os_name == "windows":

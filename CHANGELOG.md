@@ -18,6 +18,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   Nanbeige4.3-3B are mapped too.
 - An index build is refused when the number of AA scores read live drops by
   more than half, so a fetch that quietly falls back shows up the same day.
+- An AMD APU that gets its name from `lspci` has its GTT read too. sysfs
+  names only Strix Halo, so a Radeon 680M, 780M, 880M or 890M without
+  `rocm-smi` still got all of system RAM as GPU memory. On a 32 GB machine
+  whose GPU can map 15.8 GB, Qwen3.6-35B-A3B at Q5_K_M (25.9 GB) was a
+  full-GPU fit.
+- An APU next to a card with VRAM of its own no longer takes the fit over.
+  Counting the GTT made the APU the larger pool, so on a laptop with an
+  RTX 4060 every model was placed and timed on the Radeon iGPU and the
+  card was ignored. An APU with a carve-out under 2 GB is left out of the
+  fit there, as it was before 0.6.0.
 
 ## [0.6.10] - 2026-12-07
 
