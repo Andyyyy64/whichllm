@@ -134,7 +134,6 @@ def _detect_from_lspci() -> list[str]:
         return []
 
     names: list[str] = []
-    seen: set[str] = set()
     for line in result.stdout.splitlines():
         # `lspci -mm` is the machine-parsable format:
         #   <slot> "<class>" "<vendor>" "<device>" [flags] ["<subvendor>" "<subdevice>"]
@@ -153,10 +152,8 @@ def _detect_from_lspci() -> list[str]:
             continue
         if not _vendor_is_amd(vendor):
             continue
-        name = _map_generic_pci_name(device.strip()) or "AMD Graphics"
-        if name not in seen:
-            names.append(name)
-            seen.add(name)
+        # One line is one device: two cards of the same model are two GPUs.
+        names.append(_map_generic_pci_name(device.strip()) or "AMD Graphics")
     return names
 
 
@@ -173,7 +170,6 @@ def _read_int(path: Path) -> int:
 
 def _detect_from_sysfs(drm_path: Path = Path("/sys/class/drm")) -> list[GPUInfo]:
     gpus: list[GPUInfo] = []
-    seen: set[str] = set()
     try:
         cards = sorted(drm_path.glob("card[0-9]*"))
     except OSError:
@@ -208,10 +204,8 @@ def _detect_from_sysfs(drm_path: Path = Path("/sys/class/drm")) -> list[GPUInfo]
 
         vram_bytes = _read_int(device / "mem_info_vram_total")
         gtt_bytes = _read_int(device / "mem_info_gtt_total")
-        key = f"{name}:{vram_bytes}"
-        if key in seen:
-            continue
-        seen.add(key)
+        # One card directory is one device: two cards of the same model with
+        # the same memory are two GPUs.
         gpus.append(_make_gpu(name, vram_bytes=vram_bytes, gtt_bytes=gtt_bytes))
     return gpus
 

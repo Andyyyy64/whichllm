@@ -126,6 +126,7 @@ def detect_windows_gpus() -> list[GPUInfo]:
                     "[PSCustomObject]@{"
                     "Name=$_.Name; "
                     "AdapterRAM=$_.AdapterRAM; "
+                    "PNPDeviceID=$_.PNPDeviceID; "
                     "DedicatedVideoMemory=$dedicated"
                     "} "
                     "} | ConvertTo-Json -Depth 3"
@@ -166,10 +167,13 @@ def detect_windows_gpus() -> list[GPUInfo]:
             vram_bytes = 0
         else:
             vram_bytes = _apply_discrete_vram_floor(name, vram_bytes)
-        key = f"{vendor}:{name}:{vram_bytes}"
-        if key in seen:
-            continue
-        seen.add(key)
+        # Two cards of the same model report the same name and memory, so
+        # only a repeated device is a duplicate.
+        device_id = str(entry.get("PNPDeviceID") or "")
+        if device_id:
+            if device_id in seen:
+                continue
+            seen.add(device_id)
         gpus.append(
             GPUInfo(
                 name=name,

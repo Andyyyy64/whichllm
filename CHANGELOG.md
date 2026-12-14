@@ -205,6 +205,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - MXFP4 weights are no longer ranked on RTX 20 and older cards. Both vLLM and
   SGLang need Ampere or newer for them. (#351)
 
+### Fixed
+
+- Two cards of the same model are detected as two GPUs on Windows (AMD and
+  Intel) and on Linux for AMD cards found without `rocm-smi`. They were
+  merged into one because they share a name and a memory size, so two
+  RX 7900 XTX or two Arc B580 ranked as a single card. Windows now tells
+  devices apart by their PnP device ID.
+
 ## [0.6.10] - 2026-12-07
 
 ### Added

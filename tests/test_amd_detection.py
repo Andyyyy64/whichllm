@@ -254,6 +254,41 @@ def test_sysfs_generic_name_enriched_by_lspci(monkeypatch, tmp_path):
     assert gpus[0].shared_memory is False
 
 
+def test_two_cards_of_the_same_model_are_two_gpus(monkeypatch, tmp_path):
+    """Two RX 7900 XTX have the same name and the same VRAM, in sysfs and in
+    lspci."""
+    _GiB = 1024**3
+    for index in (0, 1):
+        card = tmp_path / f"card{index}" / "device"
+        card.mkdir(parents=True)
+        (card / "vendor").write_text("0x1002\n")
+        (card / "device").write_text("0x744c\n")
+        (card / "mem_info_vram_total").write_text(str(24 * _GiB))
+
+    lspci_line = (
+        '0{slot}:00.0 "VGA compatible controller [0300]" '
+        '"Advanced Micro Devices, Inc. [AMD/ATI] [1002]" '
+        '"Navi 31 [Radeon RX 7900 XT/7900 XTX/7900 GRE/7900M] [744c]" '
+        '-rc8 "Sapphire Technology Limited [1da2]" "Device [e471]"'
+    )
+    lspci_output = "\n".join(lspci_line.format(slot=slot) for slot in (3, 7))
+
+    def fake_run(args, **kwargs):
+        if args[0] == "rocm-smi":
+            raise FileNotFoundError
+        assert args[0] == "lspci"
+        return subprocess.CompletedProcess(args, 0, stdout=lspci_output, stderr="")
+
+    monkeypatch.setattr(amd.subprocess, "run", fake_run)
+    original_sysfs = amd._detect_from_sysfs
+    monkeypatch.setattr(amd, "_detect_from_sysfs", lambda: original_sysfs(tmp_path))
+
+    gpus = amd.detect_amd_gpus()
+
+    assert [gpu.vram_bytes for gpu in gpus] == [24 * _GiB, 24 * _GiB]
+    assert all(gpu.name.startswith("Navi 31") for gpu in gpus)
+
+
 def test_sysfs_product_name_preferred_over_lspci(monkeypatch, tmp_path):
     """When sysfs gives a real product name, it should be used even if
     lspci is also available."""
