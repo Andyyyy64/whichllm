@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- `--ignore-disk` and `--disk-path` for `whichllm` and `whichllm hardware`.
+  The disk-space fit check only read the home directory's volume, so a model
+  library on another drive was ranked against the wrong free space.
+  `--disk-path` measures the volume holding a given path, `--ignore-disk`
+  skips the check while the RAM and VRAM checks still run, and the hardware
+  panel names the volume it measured. (#339)
+
 ## [0.6.10] - 2026-12-07
 
 ### Added
