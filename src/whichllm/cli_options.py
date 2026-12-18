@@ -7,6 +7,7 @@ import os
 import re
 
 import typer
+from rich.markup import escape
 
 from whichllm.cli_shared import console
 
@@ -60,7 +61,10 @@ def _validate_disk_flags(ignore_disk: bool, disk_path: str | None) -> str | None
     so an unreadable --disk-path would quietly switch the filter off
     instead of sizing a different drive. Fail loudly here instead.
     """
-    if not disk_path:
+    if disk_path is not None and not disk_path.strip():
+        console.print("[red]Error:[/] --disk-path needs a path, not an empty value.")
+        raise typer.Exit(code=1)
+    if disk_path is None:
         return None
     if ignore_disk:
         console.print(
@@ -69,7 +73,9 @@ def _validate_disk_flags(ignore_disk: bool, disk_path: str | None) -> str | None
         raise typer.Exit(code=1)
     path = os.path.expanduser(disk_path)
     if not os.path.exists(path):
-        console.print(f"[red]Error:[/] --disk-path {disk_path!r} does not exist.")
+        console.print(
+            f"[red]Error:[/] --disk-path {escape(repr(disk_path))} does not exist."
+        )
         raise typer.Exit(code=1)
     return path
 

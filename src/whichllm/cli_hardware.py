@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
+import shutil
 
 import typer
+from rich.markup import escape
 
 from whichllm.cli_shared import console
 from whichllm.constants import _GiB
@@ -270,11 +272,22 @@ def _apply_disk_options(
         hardware.disk_path = None
         return hardware
     if disk_path:
-        from whichllm.hardware.memory import detect_disk_free_bytes
-
-        free = detect_disk_free_bytes(disk_path)
-        if free <= 0:
-            console.print(f"[red]Error:[/] Could not read free space at {disk_path!r}.")
+        # Measured directly rather than through detect_disk_free_bytes(), which
+        # cannot tell an unreadable volume from one with no space: it returns 0
+        # for both, and 0 is the value that switches the fit check off.
+        try:
+            free = shutil.disk_usage(disk_path).free
+        except OSError:
+            console.print(
+                f"[red]Error:[/] Could not read free space at "
+                f"{escape(repr(disk_path))}."
+            )
+            raise typer.Exit(code=1)
+        if free == 0:
+            console.print(
+                f"[red]Error:[/] No free space left at "
+                f"{escape(repr(disk_path))}; nothing fits on a full volume."
+            )
             raise typer.Exit(code=1)
         hardware.disk_free_bytes = free
         hardware.disk_path = disk_path

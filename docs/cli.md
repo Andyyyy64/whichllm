@@ -230,9 +230,10 @@ The top-level `hardware` object also includes `usable_vram_bytes` per GPU,
 `ram_budget_bytes`, and `budget_notes` when memory budgets are active, plus
 `ram_bandwidth_gbps` and `ram_bandwidth_source` (`detected`, `unified`,
 `estimated`, `override` or `default`), `ram_available_bytes` (RAM free at
-start), `disk_free_bytes`, and per GPU `pcie_generation` and `pcie_lanes`
-when NVML reports them and `detected_by` (`nvml`, `nvidia-smi` or
-`device-tree`) for NVIDIA GPUs.
+start), `disk_free_bytes`, `disk_path` (the volume that was measured, or
+`null`), `disk_ignored` (`true` when `--ignore-disk` skipped the check), and
+per GPU `pcie_generation` and `pcie_lanes` when NVML reports them and
+`detected_by` (`nvml`, `nvidia-smi` or `device-tree`) for NVIDIA GPUs.
 
 ## `engines`
 

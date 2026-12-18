@@ -63,6 +63,27 @@ def test_disk_path_remeasures_and_records_the_path(tmp_path):
     assert hw.disk_ignored is False
 
 
+def test_full_volume_is_not_reported_as_unreadable(monkeypatch):
+    # detect_disk_free_bytes() returns 0 for both "cannot read" and "no space
+    # left", so the two have to be told apart before the message is chosen.
+    buf = StringIO()
+    monkeypatch.setattr(
+        "whichllm.cli_hardware.console",
+        Console(file=buf, force_terminal=False, width=200),
+    )
+    monkeypatch.setattr(
+        "whichllm.cli_hardware.shutil.disk_usage",
+        lambda path: SimpleNamespace(free=0),
+    )
+
+    with pytest.raises(Exit):
+        _apply_disk_options(_hw(), disk_path="/mnt/models")
+
+    shown = " ".join(buf.getvalue().split())
+    assert "No free space left at '/mnt/models'" in shown
+    assert "Could not read" not in shown
+
+
 def test_flags_are_mutually_exclusive():
     with pytest.raises(Exit):
         _validate_disk_flags(True, "/tmp")
@@ -76,6 +97,20 @@ def test_missing_path_is_refused(tmp_path):
 
 def test_no_flags_keep_the_default():
     assert _validate_disk_flags(False, None) is None
+
+
+def test_empty_path_is_refused():
+    # An empty value, say from a shell variable that expanded empty, would
+    # otherwise fall back to the home volume without saying so.
+    with pytest.raises(Exit):
+        _validate_disk_flags(False, "")
+
+
+def test_empty_path_with_ignore_disk_is_refused():
+    # The empty check has to come before the mutual-exclusion one, or this
+    # pair passes without the documented error.
+    with pytest.raises(Exit):
+        _validate_disk_flags(True, "")
 
 
 def test_tilde_is_expanded(monkeypatch, tmp_path):
@@ -144,6 +179,16 @@ def test_panel_names_the_measured_volume(monkeypatch):
     assert "Disk free: 900.0 GB (at /mnt/models)" in shown
 
 
+def test_panel_escapes_brackets_in_the_path(monkeypatch):
+    # Rich reads [...] as markup, so an unescaped path raised MarkupError
+    # instead of showing the panel.
+    shown = _shown(
+        _hw(disk_path="/mnt/[backup]/models", disk_free_bytes=900 * _GiB), monkeypatch
+    )
+
+    assert "Disk free: 900.0 GB (at /mnt/[backup]/models)" in shown
+
+
 def test_panel_says_the_check_was_skipped(monkeypatch):
     shown = _shown(_hw(disk_ignored=True, disk_free_bytes=0), monkeypatch)
 
@@ -208,6 +253,22 @@ def test_main_applies_the_disk_flags_before_ranking(monkeypatch):
     assert result.exit_code == 0, result.output
     assert captured["hardware"].disk_path == "/tmp"
     assert captured["hardware"].disk_ignored is False
+
+
+def test_disk_flag_before_the_hardware_command_is_refused():
+    # Options before a command belong to the ranking, so without this the
+    # subcommand measured the home volume with no warning: #339 again.
+    result = CliRunner().invoke(app, ["--disk-path", "/tmp", "hardware", "--json"])
+
+    assert result.exit_code != 0
+    assert "goes after the command: whichllm hardware --disk-path" in result.output
+
+
+def test_ignore_disk_before_a_command_without_the_option_is_refused():
+    result = CliRunner().invoke(app, ["--ignore-disk", "engines"])
+
+    assert result.exit_code != 0
+    assert "whichllm engines has no --ignore-disk" in result.output
 
 
 def test_run_does_not_take_the_disk_flags():

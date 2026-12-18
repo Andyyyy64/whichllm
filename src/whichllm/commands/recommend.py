@@ -117,22 +117,38 @@ def _print_data_source(catalog) -> None:
 _JSON_SUBCOMMANDS = frozenset({"engines", "hardware", "plan", "upgrade"})
 
 
-def _refuse_output_flag_before(
-    command: str, json_output: bool, markdown_output: bool
+def _refuse_flag_before_subcommand(
+    command: str,
+    *,
+    json_output: bool,
+    markdown_output: bool,
+    ignore_disk: bool,
+    disk_path: str | None,
 ) -> None:
-    """Stop on an output flag given before a subcommand.
+    """Stop on a flag given before a subcommand.
 
     Options before a command belong to the ranking, so the subcommand never sees
-    them. Silently ignoring --json there prints a panel to a script that
-    expects JSON.
+    them. Silently ignoring --json there prints a panel to a script that expects
+    JSON, and silently ignoring the disk flags leaves the subcommand measuring
+    the home volume: the exact bug the flags were added to fix.
     """
-    if not (json_output or markdown_output):
+    if json_output or markdown_output:
+        flag = "--json" if json_output else "--markdown"
+        if flag == "--json" and command in _JSON_SUBCOMMANDS:
+            message = f"{flag} goes after the command: whichllm {command} --json"
+        else:
+            message = f"whichllm {command} has no {flag} output"
+        console.print(f"[red]Error:[/] {message}")
+        raise typer.Exit(code=2)
+    if not ignore_disk and disk_path is None:
         return
-    flag = "--json" if json_output else "--markdown"
-    if flag == "--json" and command in _JSON_SUBCOMMANDS:
-        message = f"{flag} goes after the command: whichllm {command} --json"
+    flag = "--ignore-disk" if ignore_disk else "--disk-path"
+    if command == "hardware":
+        message = f"{flag} goes after the command: whichllm hardware {flag}"
+        if flag == "--disk-path":
+            message += " PATH"
     else:
-        message = f"whichllm {command} has no {flag} output"
+        message = f"whichllm {command} has no {flag}"
     console.print(f"[red]Error:[/] {message}")
     raise typer.Exit(code=2)
 
@@ -171,7 +187,13 @@ def main_command(
 ) -> None:
     """Detect hardware and recommend the best local LLMs."""
     if ctx.invoked_subcommand is not None:
-        _refuse_output_flag_before(ctx.invoked_subcommand, json_output, markdown_output)
+        _refuse_flag_before_subcommand(
+            ctx.invoked_subcommand,
+            json_output=json_output,
+            markdown_output=markdown_output,
+            ignore_disk=ignore_disk,
+            disk_path=disk_path,
+        )
         return
 
     _validate_gpu_flags(cpu_only, gpu, vram, bandwidth, gpu_index, ram_bandwidth)
