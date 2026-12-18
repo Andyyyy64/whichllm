@@ -2,6 +2,7 @@
 
 import json
 from io import StringIO
+from types import SimpleNamespace
 
 import pytest
 from rich.console import Console
@@ -82,6 +83,57 @@ def test_tilde_is_expanded(monkeypatch, tmp_path):
     (tmp_path / "models").mkdir()
 
     assert _validate_disk_flags(False, "~/models") == str(tmp_path / "models")
+
+
+def test_windows_drive_path_is_measured_verbatim(monkeypatch):
+    # #339 came from a setup where the models live on D:. A drive path carries
+    # no ~ to expand, and posix normalisation would rewrite it, so it has to
+    # reach the measurement exactly as the user typed it.
+    seen = {}
+    free = 512 * _GiB
+
+    def fake_exists(path):
+        seen["exists"] = path
+        return True
+
+    def fake_disk_usage(path):
+        seen["measured"] = path
+        return SimpleNamespace(free=free)
+
+    monkeypatch.setattr("whichllm.cli_options.os.path.exists", fake_exists)
+    monkeypatch.setattr("whichllm.hardware.memory.shutil.disk_usage", fake_disk_usage)
+
+    resolved = _validate_disk_flags(False, r"D:\models")
+    hw = _hw()
+    _apply_disk_options(hw, disk_path=resolved)
+
+    assert resolved == r"D:\models"
+    assert seen["exists"] == r"D:\models"
+    assert seen["measured"] == r"D:\models"
+    assert hw.disk_path == r"D:\models"
+    assert hw.disk_free_bytes == free
+
+
+def test_windows_drive_root_that_cannot_be_read_is_refused(monkeypatch):
+    # disk_usage raises for a drive that is not ready, detect_disk_free_bytes
+    # turns that into 0, and 0 is the value that switches the filter off.
+    def fake_disk_usage(path):
+        raise OSError("drive not ready")
+
+    monkeypatch.setattr("whichllm.hardware.memory.shutil.disk_usage", fake_disk_usage)
+    hw = _hw()
+
+    with pytest.raises(Exit):
+        _apply_disk_options(hw, disk_path="D:\\")
+
+    assert hw.disk_free_bytes == 100 * _GiB
+    assert hw.disk_path is None
+
+
+def test_panel_names_a_windows_volume(monkeypatch):
+    shown = _shown(_hw(disk_path=r"D:\models", disk_free_bytes=900 * _GiB), monkeypatch)
+
+    assert r"Disk free: 900.0 GB (at D:\models)" in shown
 
 
 def test_panel_names_the_measured_volume(monkeypatch):
