@@ -253,6 +253,34 @@ def _apply_ram_bandwidth(
     return hardware
 
 
+def _apply_disk_options(
+    hardware: HardwareInfo,
+    *,
+    ignore_disk: bool = False,
+    disk_path: str | None = None,
+) -> HardwareInfo:
+    """Re-measure free space on --disk-path, or drop the check for --ignore-disk.
+
+    A zero disk_free_bytes makes the fit checks skip the disk test while the
+    RAM and VRAM checks still run.
+    """
+    if ignore_disk:
+        hardware.disk_free_bytes = 0
+        hardware.disk_ignored = True
+        hardware.disk_path = None
+        return hardware
+    if disk_path:
+        from whichllm.hardware.memory import detect_disk_free_bytes
+
+        free = detect_disk_free_bytes(disk_path)
+        if free <= 0:
+            console.print(f"[red]Error:[/] Could not read free space at {disk_path!r}.")
+            raise typer.Exit(code=1)
+        hardware.disk_free_bytes = free
+        hardware.disk_path = disk_path
+    return hardware
+
+
 def _auto_min_params_for_profile(hardware: HardwareInfo, profile: str) -> float | None:
     """Pick automatic min-params threshold for strongest general ranking.
 

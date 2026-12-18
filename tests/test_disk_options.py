@@ -1,0 +1,166 @@
+"""--ignore-disk and --disk-path: size a library on another drive (#339)."""
+
+import json
+from io import StringIO
+
+import pytest
+from rich.console import Console
+from typer import Exit
+from typer.testing import CliRunner
+
+from whichllm.cli import app
+from whichllm.cli_validation import _apply_disk_options, _validate_disk_flags
+from whichllm.engine.types import CompatibilityResult
+from whichllm.hardware.types import HardwareInfo
+from whichllm.models.types import ModelInfo
+
+_GiB = 1024**3
+
+
+def _hw(**changes) -> HardwareInfo:
+    fields = dict(
+        cpu_name="CPU",
+        cpu_cores=1,
+        ram_bytes=16 * _GiB,
+        ram_bandwidth_gbps=40.0,
+        disk_free_bytes=100 * _GiB,
+        os="linux",
+    )
+    fields.update(changes)
+    return HardwareInfo(**fields)
+
+
+def _shown(hardware: HardwareInfo, monkeypatch) -> str:
+    from whichllm.output import _console as console_mod
+    from whichllm.output import display as display_mod
+
+    buf = StringIO()
+    monkeypatch.setattr(
+        console_mod, "console", Console(file=buf, force_terminal=False, width=200)
+    )
+    display_mod.display_hardware(hardware)
+    return " ".join(buf.getvalue().split())
+
+
+def test_ignore_disk_drops_the_figure_and_flags_it():
+    hw = _hw()
+
+    _apply_disk_options(hw, ignore_disk=True)
+
+    assert hw.disk_free_bytes == 0
+    assert hw.disk_ignored is True
+    assert hw.disk_path is None
+
+
+def test_disk_path_remeasures_and_records_the_path(tmp_path):
+    hw = _hw()
+
+    _apply_disk_options(hw, disk_path=str(tmp_path))
+
+    assert hw.disk_free_bytes > 0
+    assert hw.disk_path == str(tmp_path)
+    assert hw.disk_ignored is False
+
+
+def test_flags_are_mutually_exclusive():
+    with pytest.raises(Exit):
+        _validate_disk_flags(True, "/tmp")
+
+
+def test_missing_path_is_refused(tmp_path):
+    # A path that cannot be read would return 0, and 0 turns the fit check off.
+    with pytest.raises(Exit):
+        _validate_disk_flags(False, str(tmp_path / "nope"))
+
+
+def test_no_flags_keep_the_default():
+    assert _validate_disk_flags(False, None) is None
+
+
+def test_tilde_is_expanded(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "models").mkdir()
+
+    assert _validate_disk_flags(False, "~/models") == str(tmp_path / "models")
+
+
+def test_panel_names_the_measured_volume(monkeypatch):
+    shown = _shown(
+        _hw(disk_path="/mnt/models", disk_free_bytes=900 * _GiB), monkeypatch
+    )
+
+    assert "Disk free: 900.0 GB (at /mnt/models)" in shown
+
+
+def test_panel_says_the_check_was_skipped(monkeypatch):
+    shown = _shown(_hw(disk_ignored=True, disk_free_bytes=0), monkeypatch)
+
+    assert "Disk free: skipped (--ignore-disk)" in shown
+
+
+def test_hardware_json_carries_the_flags(monkeypatch):
+    monkeypatch.setattr("whichllm.hardware.detector.detect_hardware", lambda: _hw())
+    monkeypatch.setattr(
+        "whichllm.hardware.ram_measure.measure_ram_bandwidth_gbps",
+        lambda *_args, **_kwargs: 40.0,
+    )
+
+    result = CliRunner().invoke(app, ["hardware", "--ignore-disk", "--json"])
+
+    assert result.exit_code == 0, result.output
+    hardware = json.loads(result.output)["hardware"]
+    assert hardware["disk_ignored"] is True
+    assert hardware["disk_free_bytes"] == 0
+    assert hardware["disk_path"] is None
+
+
+def test_main_applies_the_disk_flags_before_ranking(monkeypatch):
+    model = ModelInfo(
+        id="org/Test-7B",
+        family_id="test-7b",
+        name="Test-7B",
+        parameter_count=7_000_000_000,
+        downloads=1,
+        likes=1,
+        published_at="2026-01-01T00:00:00.000Z",
+    )
+    captured = {}
+
+    def fake_rank_models(models, hardware, **kwargs):
+        captured["hardware"] = hardware
+        return [
+            CompatibilityResult(
+                model=model,
+                gguf_variant=None,
+                can_run=True,
+                vram_required_bytes=4 * _GiB,
+                vram_available_bytes=8 * _GiB,
+                fit_type="full_gpu",
+                quality_score=80.0,
+            )
+        ]
+
+    monkeypatch.setattr("whichllm.hardware.detector.detect_hardware", lambda: _hw())
+    monkeypatch.setattr("whichllm.models.cache.load_cache", lambda **_kwargs: [])
+    monkeypatch.setattr("whichllm.models.benchmark.load_benchmark_cache", lambda: {})
+    monkeypatch.setattr("whichllm.engine.ranker.rank_models", fake_rank_models)
+    monkeypatch.setattr(
+        "whichllm.output.display.display_hardware", lambda hardware: None
+    )
+    monkeypatch.setattr(
+        "whichllm.output.display.display_ranking", lambda results, **kwargs: None
+    )
+
+    result = CliRunner().invoke(app, ["--disk-path", "/tmp"])
+
+    assert result.exit_code == 0, result.output
+    assert captured["hardware"].disk_path == "/tmp"
+    assert captured["hardware"].disk_ignored is False
+
+
+def test_run_does_not_take_the_disk_flags():
+    # The issue scopes the flags to detection and recommendations; run keeps
+    # its own model lookup, cache and download flow.
+    result = CliRunner().invoke(app, ["run", "--ignore-disk"])
+
+    assert result.exit_code != 0

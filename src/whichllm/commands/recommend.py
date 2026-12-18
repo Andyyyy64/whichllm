@@ -8,6 +8,7 @@ import typer
 
 from whichllm.cli_shared import _format_fetch_error, _run_async, console
 from whichllm.cli_validation import (
+    _apply_disk_options,
     _apply_gpu_overrides,
     _apply_ram_bandwidth,
     _apply_memory_budgets,
@@ -16,6 +17,7 @@ from whichllm.cli_validation import (
     _resolve_evidence_mode,
     _resolve_fit_filter,
     _resolve_speed_filter,
+    _validate_disk_flags,
     _validate_gpu_flags,
     _validate_output_flags,
     _validate_profile,
@@ -164,6 +166,8 @@ def main_command(
     lm_studio_path: list[Path] | None,
     live: bool = False,
     ram_bandwidth: float | None = None,
+    ignore_disk: bool = False,
+    disk_path: str | None = None,
 ) -> None:
     """Detect hardware and recommend the best local LLMs."""
     if ctx.invoked_subcommand is not None:
@@ -171,6 +175,7 @@ def main_command(
         return
 
     _validate_gpu_flags(cpu_only, gpu, vram, bandwidth, gpu_index, ram_bandwidth)
+    disk_path = _validate_disk_flags(ignore_disk, disk_path)
     _validate_output_flags(json_output, markdown_output)
     _validate_lmstudio_path_flags(lm_studio_path)
     _validate_ranking_flags(top, min_speed, min_params)
@@ -206,6 +211,7 @@ def main_command(
         task = progress.add_task("Detecting hardware...", total=None)
         hardware = detect_hardware()
         _apply_gpu_overrides(hardware, cpu_only, gpu, vram, bandwidth, gpu_index)
+        _apply_disk_options(hardware, ignore_disk=ignore_disk, disk_path=disk_path)
         _apply_ram_bandwidth(
             hardware, ram_bandwidth, gpu_bandwidth_set=bandwidth is not None
         )
