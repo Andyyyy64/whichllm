@@ -243,6 +243,93 @@ def test_shared_memory_igpu_is_not_summed_with_dedicated_gpu():
     assert any("offloaded to CPU RAM" in w for w in result.warnings)
 
 
+def test_shared_memory_2gb_igpu_with_auto_headroom_does_not_hijack_dedicated_gpu():
+    from whichllm.commands.ranking import apply_default_budgets
+
+    model = _make_model(32_000_000_000)
+    variant = _make_variant(19 * _GiB)
+    hw = HardwareInfo(
+        gpus=[
+            GPUInfo(
+                name="NVIDIA GeForce RTX 4060 Laptop GPU",
+                vendor="nvidia",
+                vram_bytes=8 * _GiB,
+                memory_bandwidth_gbps=256.0,
+            ),
+            GPUInfo(
+                name="AMD Radeon 780M",
+                vendor="amd",
+                vram_bytes=2 * _GiB,
+                memory_bandwidth_gbps=90.0,
+                shared_memory=True,
+            ),
+        ],
+        cpu_name="AMD Ryzen 7",
+        cpu_cores=8,
+        ram_bytes=32 * _GiB,
+        disk_free_bytes=100 * _GiB,
+        os="windows",
+    )
+    apply_default_budgets(hw)
+
+    result = check_compatibility(model, variant, hw)
+
+    assert result.can_run is True
+    assert result.fit_type == "partial_offload"
+    assert result.vram_available_bytes == hw.gpus[0].usable_vram_bytes
+    assert result.vram_available_bytes < 8 * _GiB
+
+
+def test_shared_memory_igpu_headroom_does_not_promote_to_usable_ram():
+    from whichllm.commands.ranking import apply_default_budgets
+
+    model = _make_model(7_000_000_000)
+    variant = _make_variant(4 * _GiB)
+    hw_2gb = HardwareInfo(
+        gpus=[
+            GPUInfo(
+                name="AMD Radeon 780M",
+                vendor="amd",
+                vram_bytes=2 * _GiB,
+                memory_bandwidth_gbps=90.0,
+                shared_memory=True,
+            )
+        ],
+        cpu_name="AMD Ryzen 7",
+        cpu_cores=8,
+        ram_bytes=32 * _GiB,
+        disk_free_bytes=100 * _GiB,
+        os="linux",
+    )
+    apply_default_budgets(hw_2gb)
+
+    res_2gb = check_compatibility(model, variant, hw_2gb)
+    assert res_2gb.vram_available_bytes == int(1.5 * _GiB)
+    assert res_2gb.fit_type != "full_gpu"
+
+    hw_4gb = HardwareInfo(
+        gpus=[
+            GPUInfo(
+                name="AMD Radeon 780M",
+                vendor="amd",
+                vram_bytes=4 * _GiB,
+                usable_vram_bytes=int(1.5 * _GiB),
+                memory_bandwidth_gbps=90.0,
+                shared_memory=True,
+            )
+        ],
+        cpu_name="AMD Ryzen 7",
+        cpu_cores=8,
+        ram_bytes=32 * _GiB,
+        disk_free_bytes=100 * _GiB,
+        os="linux",
+    )
+
+    res_4gb = check_compatibility(model, variant, hw_4gb)
+    assert res_4gb.vram_available_bytes == int(1.5 * _GiB)
+    assert res_4gb.fit_type != "full_gpu"
+
+
 def test_homogeneous_multi_gpu_uses_conservative_fit_budget():
     model = _make_model(1_000_000_000)
     variant = _make_variant(int(46 * _GiB))
