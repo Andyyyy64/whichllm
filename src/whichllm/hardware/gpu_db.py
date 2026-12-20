@@ -50,6 +50,24 @@ _BRACKET_RE = re.compile(r"\[(.+)]")
 # ("RTX 4060 Ti 16 GB"). A variant word (Mobile, Ti, D, ...) is never benign.
 _VRAM_SUFFIX_RE = re.compile(r"^\s+\d+\s*gb\b", re.IGNORECASE)
 _VRAM_GB_RE = re.compile(r"(\d+)\s*gb", re.IGNORECASE)
+_CLOCK_VARIANT_QUALIFIER_RE = re.compile(
+    r"^\s+(?:ti|super|xt|xtx|gre|mobile|laptop|max-?q)\b",
+    re.IGNORECASE,
+)
+
+
+def _compile_token_pattern(key: str) -> re.Pattern[str]:
+    """Match ``key`` case-insensitively on alphanumeric token boundaries.
+
+    Prevents short keys like ``"A100"``, ``"P100"``, ``"T4"``, or ``"M4"``
+    from matching inside unrelated model names (``"RTX A1000"``,
+    ``"Quadro P1000"``, ``"T400"``, ``"Tesla M40"``, ``"A800 SXM4"``,
+    ``"RX 6800M"``).
+    """
+    return re.compile(
+        rf"(?<![A-Za-z0-9]){re.escape(key)}(?![A-Za-z0-9])",
+        re.IGNORECASE,
+    )
 
 
 def _normalize_detected_name(name: str) -> str:
@@ -69,23 +87,31 @@ def _normalize_detected_name(name: str) -> str:
 
 
 _SORTED_BW_KEYS = sorted(GPU_BANDWIDTH, key=len, reverse=True)
+_SORTED_BW_PATTERNS: list[tuple[str, re.Pattern[str], float]] = [
+    (key, _compile_token_pattern(key), GPU_BANDWIDTH[key]) for key in _SORTED_BW_KEYS
+]
+_SORTED_CLOCK_VARIANT_PATTERNS: list[
+    tuple[str, re.Pattern[str], list[tuple[float, float]]]
+] = [
+    (key, _compile_token_pattern(key), GPU_MEMORY_CLOCK_VARIANTS[key])
+    for key in sorted(GPU_MEMORY_CLOCK_VARIANTS, key=len, reverse=True)
+]
 
 
 def _substring_bandwidth(name: str) -> float | None:
     """Curated ``GPU_BANDWIDTH`` lookup (longest key first), mobile-aware.
 
-    When the detected name is a laptop/Max-Q card, a desktop key is not allowed
-    to match it via substring, since the two have very different bandwidth.
+    Keys match on alphanumeric token boundaries so short keys do not swallow
+    unrelated cards, and a desktop key never claims a laptop/Max-Q card.
     """
     if not name:
         return None
-    name_upper = name.upper()
     name_is_mobile = bool(_MOBILE_MARKER_RE.search(name))
-    for key in _SORTED_BW_KEYS:
-        if key.upper() in name_upper:
+    for key, pattern, bandwidth in _SORTED_BW_PATTERNS:
+        if pattern.search(name):
             if name_is_mobile and not _MOBILE_MARKER_RE.search(key):
                 continue
-            return GPU_BANDWIDTH[key]
+            return bandwidth
     return None
 
 
@@ -196,12 +222,18 @@ def _memory_clock_variant_bandwidth(
     """
     if not name or not mem_clock_mhz or mem_clock_mhz <= 0:
         return None
-    name_upper = name.upper()
-    for key in sorted(GPU_MEMORY_CLOCK_VARIANTS, key=len, reverse=True):
-        if key.upper() in name_upper:
-            for min_clock, bandwidth in GPU_MEMORY_CLOCK_VARIANTS[key]:
-                if mem_clock_mhz >= min_clock:
-                    return bandwidth
+    name_is_mobile = bool(_MOBILE_MARKER_RE.search(name))
+    for key, pattern, thresholds in _SORTED_CLOCK_VARIANT_PATTERNS:
+        match = pattern.search(name)
+        if not match:
+            continue
+        if name_is_mobile and not _MOBILE_MARKER_RE.search(key):
+            continue
+        if _CLOCK_VARIANT_QUALIFIER_RE.match(name[match.end() :]):
+            continue
+        for min_clock, bandwidth in thresholds:
+            if mem_clock_mhz >= min_clock:
+                return bandwidth
     return None
 
 

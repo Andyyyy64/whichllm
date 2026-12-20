@@ -284,6 +284,7 @@ NVIDIA_COMPUTE_CAPABILITY: dict[str, tuple[int, int]] = {
     "A6000": (8, 6),
     "A5000": (8, 6),
     "A4000": (8, 6),
+    "L40S": (8, 9),
     "L40": (8, 9),
     "L4": (8, 9),
     "T4": (7, 5),
