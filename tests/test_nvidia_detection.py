@@ -273,6 +273,25 @@ def test_compute_capability_does_not_match_short_key_prefix(name):
     assert _lookup_compute_capability(name) is None
 
 
+@pytest.mark.parametrize(
+    ("name", "capability"),
+    [
+        ("Tesla V100S-PCIE-32GB", (7, 0)),
+        ("Quadro GV100", (7, 0)),
+        ("Quadro GP100", (6, 0)),
+        ("NVIDIA T4G", (7, 5)),
+        ("NVIDIA A100X", (8, 0)),
+        ("NVIDIA RTX A4000H", (8, 6)),
+        ("NVIDIA L40G", (8, 9)),
+        ("NVIDIA GH200 480GB", (9, 0)),
+    ],
+)
+def test_cards_named_after_another_card_keep_their_capability(name, capability):
+    # A letter before or after the shorter name keeps it from matching, so
+    # each of these needs an entry of its own.
+    assert _lookup_compute_capability(name) == capability
+
+
 def test_compute_capability_keeps_l40s_and_hyphenated_datacenter_names():
     assert _lookup_compute_capability("NVIDIA L40S") == (8, 9)
     assert _lookup_compute_capability("NVIDIA A100-SXM4-80GB") == (8, 0)
