@@ -271,6 +271,7 @@ NVIDIA_COMPUTE_CAPABILITY: dict[str, tuple[int, int]] = {
     # Data Center
     "H100": (9, 0),
     "H200": (9, 0),
+    "GH200": (9, 0),
     "DGX Spark": (12, 1),
     "GB10": (12, 1),
     # Jetson Orin. A bare generation name, because the AGX module puts a word
@@ -280,16 +281,23 @@ NVIDIA_COMPUTE_CAPABILITY: dict[str, tuple[int, int]] = {
     # Blackwell, as nvidia-smi's compute_cap reports it on a Jetson AGX Thor.
     "Thor": (11, 0),
     "A100": (8, 0),
+    "A100X": (8, 0),
     "RTX A3000 Laptop": (8, 6),
     "A6000": (8, 6),
     "A5000": (8, 6),
     "A4000": (8, 6),
+    "A4000H": (8, 6),
     "L40S": (8, 9),
     "L40": (8, 9),
+    "L40G": (8, 9),
     "L4": (8, 9),
     "T4": (7, 5),
+    "T4G": (7, 5),
     "V100": (7, 0),
+    "V100S": (7, 0),
+    "GV100": (7, 0),
     "P100": (6, 0),
+    "GP100": (6, 0),
     # Kepler series (compute capability 3.x) — legacy, Vulkan-only.
     # CUDA 12 and current llama.cpp CUDA builds dropped Kepler support, so
     # these cards only run through the Vulkan backend. See VULKAN_ONLY_GPUS.

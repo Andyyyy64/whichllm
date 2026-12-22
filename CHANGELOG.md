@@ -44,6 +44,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   Q3_K_M on the 4060 Ti alone instead of Q5_K_M across both. Two cards with
   the same memory, such as an RTX 3090 and an RTX 4090, also gave the same
   split a different speed depending on which one was listed first.
+- The Context column no longer stops one step short when a model's limit is
+  not a multiple of 1,024. With room for 63,488 of a 64,000-token limit it
+  showed 62,464. (#336)
+- GPU names match the built-in tables on whole words. An A800 SXM4 matched
+  Apple's M4 and read 120 GB/s instead of 2,040, an RTX A1000 matched the
+  A100, and a GTX 1650 SUPER could get the plain 1650's bandwidth. V100S,
+  T4G, GH200 and five other cards that used to match by accident have
+  entries of their own. (#341)
+- VRAM headroom can no longer give an integrated GPU more memory. One with
+  2 GB of its own fell under the 2 GB cutoff once the headroom was taken out
+  and was handed the system RAM, so a laptop with an 8 GB card showed 20 GB
+  models as running fully on the GPU. (#342)
 
 ## [0.6.10] - 2026-12-07
 
