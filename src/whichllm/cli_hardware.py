@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
+import shutil
 
 import typer
+from rich.markup import escape
 
 from whichllm.cli_shared import console
 from whichllm.constants import _GiB
@@ -250,6 +252,45 @@ def _apply_ram_bandwidth(
         hardware.ram_bandwidth_gbps = unified.gbps
         hardware.ram_bandwidth_source = unified.source
         hardware.ram_bandwidth_detail = unified.detail
+    return hardware
+
+
+def _apply_disk_options(
+    hardware: HardwareInfo,
+    *,
+    ignore_disk: bool = False,
+    disk_path: str | None = None,
+) -> HardwareInfo:
+    """Re-measure free space on --disk-path, or drop the check for --ignore-disk.
+
+    A zero disk_free_bytes makes the fit checks skip the disk test while the
+    RAM and VRAM checks still run.
+    """
+    if ignore_disk:
+        hardware.disk_free_bytes = 0
+        hardware.disk_ignored = True
+        hardware.disk_path = None
+        return hardware
+    if disk_path:
+        # Measured directly rather than through detect_disk_free_bytes(), which
+        # cannot tell an unreadable volume from one with no space: it returns 0
+        # for both, and 0 is the value that switches the fit check off.
+        try:
+            free = shutil.disk_usage(disk_path).free
+        except OSError:
+            console.print(
+                f"[red]Error:[/] Could not read free space at "
+                f"{escape(repr(disk_path))}."
+            )
+            raise typer.Exit(code=1)
+        if free == 0:
+            console.print(
+                f"[red]Error:[/] No free space left at "
+                f"{escape(repr(disk_path))}; nothing fits on a full volume."
+            )
+            raise typer.Exit(code=1)
+        hardware.disk_free_bytes = free
+        hardware.disk_path = disk_path
     return hardware
 
 

@@ -49,6 +49,11 @@ class HardwareInfo:
     # ram_bandwidth_gbps, which the CPU speed model is calibrated on.
     ram_bandwidth_measured_gbps: float | None = None
     disk_free_bytes: int = 0
+    # The path whose volume disk_free_bytes was measured on (--disk-path), or
+    # None when the home directory's volume was used.
+    disk_path: str | None = None
+    # True when --ignore-disk dropped the disk-space fit check.
+    disk_ignored: bool = False
     os: str = "linux"  # "linux" | "darwin" | "windows"
     # Linux under WSL2, where CUDA pins at most about half of the RAM.
     wsl: bool = False
