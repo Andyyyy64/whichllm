@@ -19,7 +19,9 @@
     "https://github.com/sgl-project/sglang/blob/v1.0.1/docs/docs/advanced_features/server_arguments.mdx",
     "https://github.com/sgl-project/sglang/blob/v1.0.1/docs/docs/advanced_features/paged_experts.mdx",
     "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/cli/serve.py",
-    "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/entrypoints/openai/protocol.py"
+    "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/entrypoints/openai/protocol.py",
+    "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/layers/quantization/mxfp4.py",
+    "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/arg_groups/model_overrides/gpt_oss.py"
   ],
   "platforms": [
     {
@@ -30,6 +32,7 @@
     }
   ],
   "safetensors": ["BF16", "FP16", "FP8", "INT8", "AWQ", "GPTQ", "NVFP4", "MXFP4", "BNB_4BIT"],
+  "format_min_compute_capability": {"MXFP4": "9.0"},
   "memory": ["gpu", "tensor_parallel", "paged_experts"],
   "serve": "sglang serve --model-path {repo}",
   "tensor_parallel": "--tp-size {size}",
@@ -50,5 +53,5 @@
   },
   "detect_binaries": ["sglang"],
   "probe": {"path": "/v1/models", "contains": "\"owned_by\":\"sglang\""},
-  "note": "No native Windows build; it runs under WSL. Its docs also cover AMD Instinct GPUs through ROCm, left out here. The command passes --model-path because, since 1.0, sglang serve with only a model name runs SGLang's own Cookbook command when it has one for the GPUs. Paged Experts runs on one GPU and keeps every expert in pinned RAM, which WSL caps at about half the RAM; on x86-64, --paged-experts-enable-disk keeps the ones that do not fit on disk. It rejects per-tensor FP8 experts at startup. INT8 pages only with SGLang's own w8a8_int8 or block quantization and bitsandbytes not at all, so whichllm leaves both out of it. Since 1.0, gpt-oss's MXFP4 experts are unpacked to BF16 on RTX 40 and older cards, which takes far more memory. --moe-runner-backend marlin does not avoid it, because 1.0.1 refuses MXFP4 on those cards."
+  "note": "No native Windows build; it runs under WSL. Its docs also cover AMD Instinct GPUs through ROCm, left out here. The command passes --model-path because, since 1.0, sglang serve with only a model name runs SGLang's own Cookbook command when it has one for the GPUs. Paged Experts runs on one GPU and keeps every expert in pinned RAM, which WSL caps at about half the RAM; on x86-64, --paged-experts-enable-disk keeps the ones that do not fit on disk. It rejects per-tensor FP8 experts at startup. INT8 pages only with SGLang's own w8a8_int8 or block quantization and bitsandbytes not at all, so whichllm leaves both out of it. Since 1.0, gpt-oss's MXFP4 experts are unpacked to BF16 on RTX 40 and older cards, which takes far more memory. --moe-runner-backend marlin does not avoid it, because 1.0.1 refuses MXFP4 on those cards, so whichllm offers SGLang for MXFP4 only from compute capability 9.0."
 }

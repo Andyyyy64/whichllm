@@ -58,6 +58,7 @@ _CARD_KEYS = frozenset(
         "sources", "platforms", "gguf", "memory", "serve", "port", "api",
         "install", "detect_binaries", "detect_paths", "probe", "version_args",
         "help_marker", "models", "wsl", "safetensors", "tensor_parallel",
+        "format_min_compute_capability",
         "paged_experts", "note",
     }
 )  # fmt: skip
@@ -217,6 +218,9 @@ class EngineCard:
     # Formats of Hugging Face weights it serves (SAFETENSORS_FORMATS); empty
     # for an engine that reads only GGUF.
     safetensors: tuple[str, ...] = ()
+    # (format, CUDA compute capability) for a format that needs a newer GPU
+    # than the engine itself does.
+    format_min_compute_capability: tuple[tuple[str, tuple[int, int]], ...] = ()
     # Flags that split the weights over {size} GPUs with tensor parallelism.
     tensor_parallel: str | None = None
     paged_experts: PagedExperts | None = None
@@ -264,6 +268,27 @@ def _date(data: dict, key: str, path: Path, *, optional: bool = False) -> str | 
     return value
 
 
+def _capability(value, path: Path) -> tuple[int, int]:
+    match = _CC_RE.fullmatch(str(value))
+    if match is None:
+        raise _fail(path, "min_compute_capability is a CUDA 'major.minor'")
+    return int(match.group(1)), int(match.group(2))
+
+
+def _format_capabilities(
+    raw, safetensors: tuple[str, ...], path: Path
+) -> tuple[tuple[str, tuple[int, int]], ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, dict) or not set(raw) <= set(safetensors):
+        raise _fail(
+            path,
+            "'format_min_compute_capability' maps some of the card's safetensors "
+            "to a CUDA 'major.minor'",
+        )
+    return tuple((name, _capability(raw[name], path)) for name in sorted(raw))
+
+
 def _platform(raw: dict, path: Path) -> Platform:
     if not isinstance(raw, dict):
         raise _fail(path, "each platform must be an object")
@@ -274,10 +299,9 @@ def _platform(raw: dict, path: Path) -> Platform:
     accel = _choice(raw, "accel", ACCELS, path)
     capability = None
     if raw.get("min_compute_capability") is not None:
-        match = _CC_RE.fullmatch(str(raw["min_compute_capability"]))
-        if accel != "cuda" or match is None:
+        if accel != "cuda":
             raise _fail(path, "min_compute_capability is a CUDA 'major.minor'")
-        capability = (int(match.group(1)), int(match.group(2)))
+        capability = _capability(raw["min_compute_capability"], path)
     return Platform(
         os=oses,
         accel=accel,
@@ -556,6 +580,9 @@ def parse_card(data: dict, path: Path) -> EngineCard:
         models=models,
         runs_in_wsl=wsl,
         safetensors=safetensors,
+        format_min_compute_capability=_format_capabilities(
+            data.get("format_min_compute_capability"), safetensors, path
+        ),
         tensor_parallel=tensor_parallel,
         paged_experts=paged_experts,
         track=_choice(upstream, "track", TRACKS, path)

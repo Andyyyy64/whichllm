@@ -104,6 +104,28 @@ def test_no_gpu_server_runs_on_native_windows_or_an_old_gpu():
     assert engines_for(row, _hardware(capability=(6, 1)), load_cards()) == []
 
 
+def test_sglang_serves_mxfp4_only_on_hopper_and_newer():
+    # Older cards unpack the experts to BF16, and Marlin refuses them.
+    row = _row(_model("openai/gpt-oss-20b-MXFP4", 20))
+
+    def engines(capability, repo_row=row):
+        hardware = _hardware(24, capability=capability)
+        return {card.id for card in engines_for(repo_row, hardware, load_cards())}
+
+    assert engines((8, 6)) == engines((8, 9)) == {"vllm"}
+    assert engines((9, 0)) == engines((12, 0)) == {"sglang", "vllm"}
+    awq = _row(_model("Qwen/Qwen3-8B-AWQ"))
+    assert engines((8, 6), awq) == {"sglang", "vllm"}
+
+
+def test_mxfp4_gets_no_paged_experts_before_hopper():
+    model = _moe("org/Moe-20B-MXFP4", 21, 3.6, _GPT_OSS)
+    assert _ranked([model], _hardware(8, capability=(9, 0)))[0].engine == "sglang"
+    assert _ranked([model], _hardware(8, capability=(8, 9))) == []
+    awq = _moe("Qwen/Qwen3-30B-A3B-GPTQ-Int4")
+    assert _ranked([awq], _hardware(16, capability=(8, 9)))[0].engine == "sglang"
+
+
 def test_mlx_weights_and_gguf_rows_get_no_gpu_server():
     mlx = _row(_model("mlx-community/Qwen3-8B-4bit", tags=("mlx",)))
     assert engines_for(mlx, _hardware(), load_cards()) == []
@@ -201,6 +223,15 @@ def test_every_gpu_server_card_names_formats_it_reads(tmp_path):
     with pytest.raises(CardError, match="formats are some"):
         parse_card(raw, Path("demo.json"))
     raw["paged_experts"]["formats"] = ["AWQ"]
+    raw["format_min_compute_capability"] = {"FP8": "9.0"}
+    with pytest.raises(CardError, match="some of the card's safetensors"):
+        parse_card(raw, Path("demo.json"))
+    raw["format_min_compute_capability"] = {"AWQ": "new"}
+    with pytest.raises(CardError, match="major.minor"):
+        parse_card(raw, Path("demo.json"))
+    raw["format_min_compute_capability"] = {"AWQ": "9.0"}
+    card = parse_card(raw, Path("demo.json"))
+    assert card.format_min_compute_capability == (("AWQ", (9, 0)),)
     assert (
         parse_card(raw, Path("demo.json")).paged_experts.flags == "--paged {resident}"
     )

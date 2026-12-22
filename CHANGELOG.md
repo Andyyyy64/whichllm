@@ -24,6 +24,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   - llama.cpp's release archives for macOS are for Apple silicon only since
     v1.2.0, so its card says an Intel Mac needs a source build.
 
+### Fixed
+
+- SGLang is no longer suggested for MXFP4 weights, such as gpt-oss, on RTX 40
+  and older cards. Since 1.0 it unpacks the experts to BF16 there, about four
+  times the size whichllm estimated, and the runner that keeps them packed
+  refuses those cards. vLLM is still suggested when the model fits in VRAM.
+- MXFP4 weights are no longer ranked on RTX 20 and older cards. Both vLLM and
+  SGLang need Ampere or newer for them.
+
 ## [0.6.11] - 2026-12-22
 
 ### Added
