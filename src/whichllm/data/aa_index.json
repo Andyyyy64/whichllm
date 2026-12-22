@@ -483,5 +483,162 @@
    "kind": "live",
    "slug": "glm-5-1"
   }
+ },
+ "v5_1": {
+  "note": "Open-weights releases on both the last v5.0.2 leaderboard (archived 2026-12-18) and the v5.1 one read 2026-12-22, highest variant per name. fetch_aa_index_scores() fits v5.0.2 = slope * v5.1 + intercept on these and then applies the v5 line, so v5.1 values land on the v4.3.2 scale. The 57 closed releases on both pages fit a flatter line that puts open mid-range releases about 1.5 too high.",
+  "v5_0_2_source": "https://web.archive.org/web/20261218010324/https://artificialanalysis.ai/leaderboards/models",
+  "v5_1_read_at": "2026-12-22",
+  "pairs": [
+   {
+    "name": "Amazon Ergo",
+    "v5_0_2": 38.02,
+    "v5_1": 34.83
+   },
+   {
+    "name": "Beam 1.0",
+    "v5_0_2": 17.66,
+    "v5_1": 15.4
+   },
+   {
+    "name": "Command A+",
+    "v5_0_2": 6.24,
+    "v5_1": 5.91
+   },
+   {
+    "name": "DeepSeek V4.1 Flash 1214 (Max)",
+    "v5_0_2": 40.64,
+    "v5_1": 37.67
+   },
+   {
+    "name": "ERNIE 5.5 Flash Preview",
+    "v5_0_2": 31.29,
+    "v5_1": 28.91
+   },
+   {
+    "name": "GLM-5.3-Flash (Max)",
+    "v5_0_2": 27.74,
+    "v5_1": 25.9
+   },
+   {
+    "name": "Inkling 2 Mini",
+    "v5_0_2": 20.13,
+    "v5_1": 19.01
+   },
+   {
+    "name": "Inkling 2 Small",
+    "v5_0_2": 30.68,
+    "v5_1": 27.76
+   },
+   {
+    "name": "Ling 3.2 Flash",
+    "v5_0_2": 32.66,
+    "v5_1": 29.47
+   },
+   {
+    "name": "MiMo-V2.6-Pro",
+    "v5_0_2": 29.94,
+    "v5_1": 27.43
+   },
+   {
+    "name": "Mistral 5 Flash (Max)",
+    "v5_0_2": 40.38,
+    "v5_1": 36.67
+   },
+   {
+    "name": "Mistral 5 Nano (Max)",
+    "v5_0_2": 35.64,
+    "v5_1": 33.28
+   },
+   {
+    "name": "Mistral Large 4 (High)",
+    "v5_0_2": 26.12,
+    "v5_1": 24.4
+   },
+   {
+    "name": "Nemotron 3.5 Super VL",
+    "v5_0_2": 13.62,
+    "v5_1": 12.51
+   },
+   {
+    "name": "North Mini Code",
+    "v5_0_2": 3.37,
+    "v5_1": 3.27
+   },
+   {
+    "name": "Qwen4 35B A3B (Non-reasoning)",
+    "v5_0_2": 13.69,
+    "v5_1": 14.02
+   },
+   {
+    "name": "Qwen4 35B A3B (Xhigh)",
+    "v5_0_2": 24.71,
+    "v5_1": 23.92
+   },
+   {
+    "name": "Tencent Hy4",
+    "v5_0_2": 34.57,
+    "v5_1": 32.22
+   },
+   {
+    "name": "Tencent Hy4 Flash",
+    "v5_0_2": 24.3,
+    "v5_1": 22.25
+   }
+  ]
+ },
+ "v5_0_2_last": {
+  "note": "The last v5.0.2 leaderboard, archived 2026-12-18, highest variant of each mapped release. v5.1 left 216 releases without an index while AA re-runs them, so a mapped release with no v5.1 value takes this one through the v5 line before the v4.3.2 snapshot.",
+  "source": "https://web.archive.org/web/20261218010324/https://artificialanalysis.ai/leaderboards/models",
+  "read_at": "2026-12-18",
+  "models": {
+   "CohereLabs/North-Mini-Code-1.0": 3.37,
+   "CohereLabs/command-a-plus-05-2026-bf16": 6.24,
+   "IFM/K2-Horizon-0.9B": 2.72,
+   "IFM/K2-Horizon-3.7B": 8.02,
+   "IFM/K2-Horizon-32B": 13.88,
+   "IFM/K2-Horizon-375B-A23B": 17.79,
+   "IFM/K2-Horizon-7B": 10.56,
+   "IFM/K2-Horizon-MoVA-36B-A4B": 13.85,
+   "KarLexAI/Kimi-K3.1-Pro-GGUF": 46.55,
+   "LGAI-EXAONE/K-EXAONE-2.0-750B-A37B": 7.56,
+   "LiquidAI/LFM3-1.7B": 5.99,
+   "LiquidAI/LFM3-VL-2B": 1.71,
+   "MiniMaxAI/MiniMax-M3.1-Flash": 29.06,
+   "Nanbeige/Nanbeige4.3-33B": 20.36,
+   "Nanbeige/Nanbeige4.3-3B": 14.89,
+   "Qwen/Qwen3.8-Flash-Next": 28.47,
+   "Qwen/Qwen4-35B-A3B": 24.71,
+   "Qwen/Qwen4-35B-A3B-FP8": 24.71,
+   "RadixArk/Muse-Glimmer-NVFP4": 6.31,
+   "XiaomiMiMo/MiMo-V2.6-Flash-RL": 26.83,
+   "XiaomiMiMo/MiMo-V2.6-Pro-RL": 29.94,
+   "baidu/ERNIE-5.5-Flash-Preview": 31.29,
+   "deepseek-ai/DeepSeek-V4-Pro-0813": 23.06,
+   "deepseek-ai/DeepSeek-V4.1-Flash-1214": 40.64,
+   "google/gemma-4-26b-a4b-it": 3.97,
+   "google/gemma-4-31b-it": 4.38,
+   "google/gemma-4-E4B-it": 4.78,
+   "inclusionAI/Ling-3.2-air": 23.44,
+   "meta-models/Muse-Glimmer-30B": 6.31,
+   "meta-models/Muse-Spark-Open-816B-A42B": 24.88,
+   "mistralai/Mistral-Large-4-1T-A52B": 26.12,
+   "mistralai/Mistral-Medium-3.5-128B": 4.65,
+   "mistralai/Mistral-Small-4-119B-2603": 4.3,
+   "moonshotai/Kimi-K3.1-Pro": 46.55,
+   "nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16": 1.82,
+   "nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF": 1.82,
+   "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16": 11.76,
+   "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16": 5.53,
+   "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16": 13.62,
+   "openai/gpt-oss-120b": 3.82,
+   "openbmb/MiniCPM5-15B-A2.5B": 10.85,
+   "reflection/Beam-1.0-501B-A23B": 17.66,
+   "tencent/Hy4": 34.57,
+   "tencent/Hy4-flash": 24.3,
+   "thinkingmachines/Inkling": 12.53,
+   "thinkingmachines/Inkling-2-Mini": 20.13,
+   "thinkingmachines/Inkling-2-Small": 30.68,
+   "zai-org/GLM-5.3-Flash": 27.74
+  }
  }
 }

@@ -287,14 +287,25 @@ def test_live_normalization_anchors_on_reworked_scale():
 
 def test_curated_fallback_normalizes_refreshed_snapshot():
     # The snapshot holds refreshed raw AA values; get_aa_curated_fallback maps
-    # them onto the 0-100 scale with the retuned bounds.
+    # them onto the 0-100 scale with the retuned bounds, wherever the last
+    # v5.0.2 leaderboard has no newer value.
     fb = get_aa_curated_fallback()
-    assert fb["deepseek-ai/DeepSeek-V4-Pro-0813"] == _normalize_aa_index(36.0)
+    last = aa_index.AA_V5_0_2_LAST
+    for hf_id, raw in aa_index.AA_INDEX_SNAPSHOT.items():
+        if hf_id not in last and _normalize_aa_index(raw) > 0:
+            assert fb[hf_id] == _normalize_aa_index(raw), hf_id
     assert fb["Qwen/Qwen3-8B"] == 40.0
-    assert fb["XiaomiMiMo/MiMo-V2.5-Pro"] == _normalize_aa_index(26.0)
     # Reworked scale ranks the strong 8B above the small/old peers.
     assert fb["Qwen/Qwen3-8B"] > fb["Qwen/Qwen3-0.6B"]
     assert all(0.0 < v <= 100.0 for v in fb.values())
+
+
+def test_the_last_v5_0_2_values_go_over_the_v4_3_2_snapshot():
+    # MiMo-V2.6-Pro read 46.3 on v4.3.2 in October and 29.9 on v5.0.2 in
+    # December; the newer reading wins, through the v5 line.
+    fb = get_aa_curated_fallback()
+    for hf_id, raw in aa_index.AA_V5_0_2_LAST.items():
+        assert fb[hf_id] == _normalize_aa_index(_V5_SLOPE * raw + _V5_INTERCEPT)
 
 
 # Normalized scores of the hand-estimated peers before the 2026-10-27 bound
@@ -400,3 +411,57 @@ def test_other_index_version_uses_snapshot_end_to_end(monkeypatch):
 
     scores = asyncio.run(fetch_benchmark_scores())
     assert scores["Qwen/Qwen3-14B"] == get_aa_curated_fallback()["Qwen/Qwen3-14B"]
+
+
+# AA moved to index v5.1 on 2026-12-19. It reads about 7% lower and left most
+# releases without an index while it re-runs them; Qwen3.8-Flash-Next fell
+# from its live 91.7 to the 2026-10-27 snapshot.
+
+
+def test_v5_1_values_convert_through_v5_0_2():
+    # Qwen4 35B A3B reads 23.9 on v5.1 and 24.7 on v5.0.2.
+    page = _rsc_page([{"name": "Qwen4 35B A3B (Xhigh)", "index": 23.9}], "5.1")
+
+    score = _run_fetch(page)["Qwen/Qwen4-35B-A3B"]
+
+    v5_0_2 = aa_index._V5_1_SLOPE * 23.9 + aa_index._V5_1_INTERCEPT
+    assert score == _normalize_aa_index(_V5_SLOPE * v5_0_2 + _V5_INTERCEPT)
+    assert abs(v5_0_2 - 24.7) < 1.5
+
+
+def test_a_release_v5_1_has_not_scored_keeps_its_last_v5_0_2_value():
+    page = _rsc_page([{"name": "Qwen4 35B A3B (Xhigh)", "index": 23.9}], "5.1")
+
+    scores = _run_fetch(page)
+
+    # Flash-Next read 28.47 on the last v5.0.2 leaderboard.
+    assert scores["Qwen/Qwen3.8-Flash-Next"] == _normalize_aa_index(
+        _V5_SLOPE * 28.47 + _V5_INTERCEPT
+    )
+    assert scores.live == frozenset({"Qwen/Qwen4-35B-A3B", "Qwen/Qwen4-35B-A3B-FP8"})
+
+
+def test_an_unknown_minor_version_uses_the_stored_values():
+    page = _rsc_page([{"name": "Qwen4 35B A3B (Xhigh)", "index": 23.9}], "5.2")
+
+    scores = _run_fetch(page)
+
+    assert scores == get_aa_curated_fallback()
+    assert scores.live == frozenset()
+
+
+def test_v5_1_pairs_stay_near_their_line():
+    for pair in aa_index.AA_V5_1_PAIRS:
+        fitted = aa_index._V5_1_SLOPE * pair["v5_1"] + aa_index._V5_1_INTERCEPT
+        assert abs(fitted - pair["v5_0_2"]) <= 3.0, pair["name"]
+
+
+def test_releases_new_on_the_v5_1_leaderboard_are_mapped():
+    for name, repo in (
+        ("DeepSeek V4.1 Flash 1214 (Max)", "deepseek-ai/DeepSeek-V4.1-Flash-1214"),
+        ("Nanbeige4.3-3B", "Nanbeige/Nanbeige4.3-3B"),
+    ):
+        ids = aa_index.AA_NAME_TO_HF_IDS.get(name) or aa_index._AA_CANON_TO_HF_IDS.get(
+            aa_index._canonical_name(name)
+        )
+        assert repo in ids

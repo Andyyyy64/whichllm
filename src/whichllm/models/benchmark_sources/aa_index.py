@@ -54,8 +54,9 @@ _SNAPSHOT = read_json("aa_index.json")
 
 # The AA index version the bounds and snapshot were read on. Raw values from
 # another version are on a different scale: fetch_aa_index_scores() converts
-# v5.x values onto this one (see AA_V5_PAIRS) and returns the snapshot when the
-# leaderboard reports any other (or no) version.
+# v5.0 and v5.1 values onto this one (see AA_V5_PAIRS and AA_V5_1_PAIRS) and
+# returns the stored values when the leaderboard reports any other (or no)
+# version.
 AA_INDEX_VERSION: str = _SNAPSHOT["index_version"]
 # Releases read on both v4.3.2 and v5, data/aa_index.json "v5". A least squares
 # line through them, v4.3.2 = slope * v5 + intercept, converts live v5.x values.
@@ -63,6 +64,18 @@ AA_V5_PAIRS: list[dict] = _SNAPSHOT["v5"]["pairs"]
 _V5_SLOPE, _V5_INTERCEPT = statistics.linear_regression(
     [pair["v5"] for pair in AA_V5_PAIRS], [pair["v4_3_2"] for pair in AA_V5_PAIRS]
 )
+# Releases on both the last v5.0.2 leaderboard and the v5.1 one, data/aa_index.json
+# "v5_1". v5.1 (2026-12-19) re-ran the index with new evaluations and reads
+# about 7% lower, so a line v5.0.2 = slope * v5.1 + intercept takes its values
+# back onto v5.0.2 before the v5 line.
+AA_V5_1_PAIRS: list[dict] = _SNAPSHOT["v5_1"]["pairs"]
+_V5_1_SLOPE, _V5_1_INTERCEPT = statistics.linear_regression(
+    [pair["v5_1"] for pair in AA_V5_1_PAIRS], [pair["v5_0_2"] for pair in AA_V5_1_PAIRS]
+)
+# Raw v5.0.2 values of mapped releases from the last v5.0.2 leaderboard,
+# data/aa_index.json "v5_0_2_last". v5.1 left most releases without an index
+# while AA re-runs them, and these stand in until it has.
+AA_V5_0_2_LAST: dict[str, float] = _SNAPSHOT["v5_0_2_last"]["models"]
 # The day the curated snapshot was read.
 AA_SNAPSHOT_READ_AT: str = _SNAPSHOT["read_at"]
 _AA_VERSION_RE = re.compile(r"Artificial Analysis Intelligence Index v(\d+(?:\.\d+)*)")
@@ -212,6 +225,35 @@ def _extract_aa_pairs(payload: dict) -> list[tuple[str, float]]:
     return pairs
 
 
+def _on_snapshot_scale(raw: float, version: str) -> float | None:
+    """``raw``, read on index ``version``, on the v4.3.2 scale.
+
+    None for a version with no known conversion, whose values must not go
+    through the v4.3.2 bounds.
+    """
+    if version == AA_INDEX_VERSION:
+        return raw
+    parts = version.split(".")
+    if parts[0] != "5":
+        return None
+    minor = parts[1] if len(parts) > 1 else "0"
+    if minor == "1":
+        raw = _V5_1_SLOPE * raw + _V5_1_INTERCEPT
+    elif minor != "0":
+        return None
+    return _V5_SLOPE * raw + _V5_INTERCEPT
+
+
+class AAIndexScores(dict):
+    """``{hf_id: normalized score}``, with the ids read off the live leaderboard.
+
+    The rest come from the last v5.0.2 leaderboard or the v4.3.2 snapshot, so
+    ``live`` is how many the fetch itself contributed.
+    """
+
+    live: frozenset[str] = frozenset()
+
+
 def _leaderboard_version(page: str) -> str | None:
     """The index version the leaderboard's values are on, or None if unclear.
 
@@ -225,32 +267,30 @@ def _leaderboard_version(page: str) -> str | None:
     return versions.pop() if len(versions) == 1 else None
 
 
-async def fetch_aa_index_scores(client: httpx.AsyncClient) -> dict[str, float]:
+async def fetch_aa_index_scores(client: httpx.AsyncClient) -> AAIndexScores:
     """Fetch Artificial Analysis Intelligence Index scores.
 
     Returns ``{hf_id: normalized_score_0_100}`` for every model AA reports
-    that we can map back to a HuggingFace repo via :data:`AA_NAME_TO_HF_IDS`.
+    that we can map back to a HuggingFace repo via :data:`AA_NAME_TO_HF_IDS`,
+    over the fallback of :func:`get_aa_curated_fallback`.
 
-    Values on index v5.x are converted onto the :data:`AA_INDEX_VERSION`
-    scale through :data:`AA_V5_PAIRS`. Returns the curated snapshot instead
-    when the leaderboard reports any other index version, or none.
+    Values on index v5.0 and v5.1 are converted onto the
+    :data:`AA_INDEX_VERSION` scale through :data:`AA_V5_PAIRS` and
+    :data:`AA_V5_1_PAIRS`. Returns the fallback alone when the leaderboard
+    reports any other index version, or none.
 
     Raises on HTTP / parse failure.
     """
     resp = await get_with_retries(client, AA_LEADERBOARD_URL)
     resp.raise_for_status()
     version = _leaderboard_version(resp.text)
-    versions = set(_AA_VERSION_RE.findall(resp.text))
-    if version == AA_INDEX_VERSION:
-        slope, intercept = 1.0, 0.0
-    elif version is not None and version.split(".")[0] == "5":
-        slope, intercept = _V5_SLOPE, _V5_INTERCEPT
-    else:
-        logger.debug(
+    if version is None or _on_snapshot_scale(0.0, version) is None:
+        versions = set(_AA_VERSION_RE.findall(resp.text))
+        logger.warning(
             f"AA index: leaderboard reports version {', '.join(sorted(versions)) or 'unknown'}, "
-            f"bounds are calibrated on v{AA_INDEX_VERSION}; using the snapshot"
+            f"with no conversion onto v{AA_INDEX_VERSION}; using the fallback"
         )
-        return get_aa_curated_fallback()
+        return AAIndexScores(get_aa_curated_fallback())
     # Primary: Next.js App Router RSC stream (current site format).
     pairs = _extract_aa_pairs_from_html(resp.text)
     # Legacy fallback: classic __NEXT_DATA__ JSON blob (older site format).
@@ -283,35 +323,42 @@ async def fetch_aa_index_scores(client: httpx.AsyncClient) -> dict[str, float]:
         )
         if not hf_ids:
             continue
-        normalized = _normalize_aa_index(score * slope + intercept)
+        normalized = _normalize_aa_index(_on_snapshot_scale(score, version))
         for hf_id in hf_ids:
             if hf_id not in live or normalized > live[hf_id]:
                 live[hf_id] = normalized
     if not live:
         raise ExtractionFailed("AA index: live fetch returned 0 mapped scores")
 
-    # Overlay live scores on top of the curated snapshot so a successful live
-    # fetch can only ADD coverage, never shrink it below the fallback. Live
-    # numbers win wherever both exist; the snapshot fills the long tail of
-    # models AA labels in a way we can't map (or no longer tracks).
-    scores = get_aa_curated_fallback()
+    # Overlay live scores on top of the fallback so a successful live fetch
+    # can only ADD coverage, never shrink it below the fallback. Live numbers
+    # win wherever both exist; the fallback fills the releases v5.1 has not
+    # re-run yet and those AA labels in a way we can't map (or no longer
+    # tracks).
+    scores = AAIndexScores(get_aa_curated_fallback())
     scores.update(live)
+    scores.live = frozenset(live)
     logger.debug(f"AA index: {len(live)} live + {len(scores)} merged scores")
     return scores
 
 
 def get_aa_curated_fallback() -> dict[str, float]:
-    """Return the curated snapshot, normalized to the 0-100 scale.
+    """Return the stored AA values, normalized to the 0-100 scale.
 
-    Live entries were read on :data:`AA_SNAPSHOT_READ_AT`, on index
-    :data:`AA_INDEX_VERSION`.
+    The v4.3.2 snapshot was read on :data:`AA_SNAPSHOT_READ_AT`, and the last
+    v5.0.2 leaderboard (:data:`AA_V5_0_2_LAST`), which goes over it, on
+    2026-12-18.
 
-    Used when the live fetch fails or reports another index version, and
-    for mapped models AA no longer lists.
+    Used when the live fetch fails or reports an unknown index version, and
+    for mapped models the live leaderboard gives no index.
     """
     result: dict[str, float] = {}
     for hf_id, raw in AA_INDEX_SNAPSHOT.items():
         normalized = _normalize_aa_index(raw)
+        if normalized > 0:
+            result[hf_id] = normalized
+    for hf_id, raw in AA_V5_0_2_LAST.items():
+        normalized = _normalize_aa_index(_on_snapshot_scale(raw, "5.0.2"))
         if normalized > 0:
             result[hf_id] = normalized
     return result

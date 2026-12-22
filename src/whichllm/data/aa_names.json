@@ -47,6 +47,9 @@
   "DeepSeek V4.1 Flash 1017": [
    "deepseek-ai/DeepSeek-V4.1-Flash-1017"
   ],
+  "DeepSeek V4.1 Flash 1214": [
+   "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  ],
   "DeepSeek R1": [
    "deepseek-ai/DeepSeek-R1"
   ],
@@ -351,6 +354,9 @@
   ],
   "K2 Horizon 0.9B": [
    "IFM/K2-Horizon-0.9B"
+  ],
+  "Nanbeige4.3-3B": [
+   "Nanbeige/Nanbeige4.3-3B"
   ]
  },
  "notes": {
