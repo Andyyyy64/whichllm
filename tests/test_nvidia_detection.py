@@ -260,6 +260,26 @@ def test_consumer_blackwell_is_capability_12(name):
     assert _lookup_compute_capability(f"NVIDIA GeForce {name}") == (12, 0)
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "NVIDIA RTX A1000",
+        "NVIDIA Quadro P1000",
+        "NVIDIA T400 4GB",
+        "NVIDIA Jetson T4000",
+    ],
+)
+def test_compute_capability_does_not_match_short_key_prefix(name):
+    assert _lookup_compute_capability(name) is None
+
+
+def test_compute_capability_keeps_l40s_and_hyphenated_datacenter_names():
+    assert _lookup_compute_capability("NVIDIA L40S") == (8, 9)
+    assert _lookup_compute_capability("NVIDIA A100-SXM4-80GB") == (8, 0)
+    assert _lookup_compute_capability("Tesla P100-PCIE-16GB") == (6, 0)
+    assert _lookup_compute_capability("Tesla T4") == (7, 5)
+
+
 def test_a_tool_that_ignores_the_query_is_not_a_gpu(monkeypatch):
     # #190: a wrapper named nvidia-smi on a Jetson printed its own table and
     # exited 0, and its first row became a 1 MB GPU with compute capability 8.9.
