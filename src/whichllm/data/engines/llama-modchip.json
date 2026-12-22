@@ -6,11 +6,11 @@
   "evidence": "documented",
   "upstream": {
     "github": "synchopate/llama-modchip",
-    "version": "3.4.0",
-    "released_at": "2026-12-06",
+    "version": "4.2.0",
+    "released_at": "2026-12-18",
     "status": "active"
   },
-  "checked_at": "2026-12-07",
+  "checked_at": "2026-12-22",
   "sources": [
     "https://github.com/synchopate/llama-modchip",
     "https://github.com/synchopate/llama-modchip/blob/main/install.sh",
@@ -21,8 +21,9 @@
     "https://github.com/synchopate/llama-modchip/blob/main/apple-silicon/README.md",
     "https://github.com/synchopate/llama-modchip/blob/main/gateway/sse_gateway.py",
     "https://github.com/synchopate/llama-modchip/blob/main/scripts/build_zen5_llama.sh",
-    "https://github.com/synchopate/llama-modchip/blob/main/patches/llama-modchip-v3.0.patch",
-    "https://github.com/synchopate/llama-modchip/releases/tag/v3.3.0"
+    "https://github.com/synchopate/llama-modchip/blob/v4.2.0/patches/llama-modchip-v4.2.0.patch",
+    "https://github.com/synchopate/llama-modchip/releases/tag/v3.3.0",
+    "https://github.com/synchopate/llama-modchip/releases/tag/v4.2.0"
   ],
   "platforms": [
     {
@@ -61,5 +62,5 @@
   },
   "detect_binaries": ["llama-server-nemotron", "llama-server-modchip-linux-x86_64"],
   "version_args": ["--version"],
-  "note": "A llama.cpp fork for MoE models on the CPU. Since 3.0 its own quant types have IDs mainline llama.cpp does not register, FRACTAL_64 (type 44, 3.75 bpw, CPU and Metal) and VQ3_64 (type 45, 3.00 bpw, fastest on x86-64 AVX-512 VBMI, with AVX2, NEON and scalar paths). Standard GGUFs still load, and its MaxQ releases use only standard types. A Linux source build with GGML_CUDA or GGML_VULKAN adds a GPU backend that leaves types 44 and 45 to the CPU, while install.sh and the prebuilt binaries are CPU only. The installer keeps the server in the clone's workspace/bin, not on PATH, and starts it on port 8789; the JSON API is llama-server's, and the bundled SSE gateway on 8787 adds the Anthropic messages endpoint."
+  "note": "A llama.cpp fork for MoE models on the CPU. Since 3.0 its own quant types have IDs mainline llama.cpp does not register, FRACTAL_64 (type 44, 3.75 bpw, CPU and Metal) and VQ3_64 (type 45, 3.00 bpw, fastest on x86-64 AVX-512 VBMI, with AVX2, NEON and scalar paths). Standard GGUFs still load, and its MaxQ releases use only standard types. Since 4.2.0, --moe-cache-cpu-mib runs an MoE model larger than RAM by reading cold experts from an NVMe drive. A Linux source build with GGML_CUDA or GGML_VULKAN adds a GPU backend that leaves types 44 and 45 to the CPU, while install.sh and the prebuilt binaries are CPU only. The installer keeps the server in the clone's workspace/bin, not on PATH, and starts it on port 8789; the JSON API is llama-server's, and the bundled SSE gateway on 8787 adds the Anthropic messages endpoint."
 }

@@ -6,34 +6,34 @@
   "evidence": "documented",
   "upstream": {
     "github": "vllm-project/vllm",
-    "version": "0.34.0",
-    "released_at": "2026-11-16",
+    "version": "0.35.0",
+    "released_at": "2026-12-08",
     "status": "active"
   },
-  "checked_at": "2026-11-19",
+  "checked_at": "2026-12-22",
   "sources": [
-    "https://pypi.org/project/vllm/0.34.0/",
-    "https://github.com/vllm-project/vllm/releases/tag/v0.34.0",
-    "https://github.com/vllm-project/vllm/blob/v0.34.0/docs/getting_started/installation/gpu.md",
-    "https://github.com/vllm-project/vllm/blob/v0.34.0/docs/getting_started/installation/gpu.cuda.inc.md",
-    "https://github.com/vllm-project/vllm/blob/v0.34.0/docs/getting_started/installation/gpu.rocm.inc.md",
-    "https://github.com/vllm-project/vllm/blob/v0.34.0/docs/features/quantization/README.md",
-    "https://github.com/vllm-project/vllm/blob/v0.34.0/docs/serving/parallelism_scaling.md",
-    "https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/engine/arg_utils.py",
-    "https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/config/model.py",
-    "https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/entrypoints/serve/engine/protocol.py"
+    "https://pypi.org/project/vllm/0.35.0/",
+    "https://github.com/vllm-project/vllm/releases/tag/v0.35.0",
+    "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/getting_started/installation/gpu.md",
+    "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/getting_started/installation/gpu.cuda.inc.md",
+    "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/getting_started/installation/gpu.rocm.inc.md",
+    "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/features/quantization/README.md",
+    "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/serving/parallelism_scaling.md",
+    "https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/engine/arg_utils.py",
+    "https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/config/model.py",
+    "https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/entrypoints/serve/engine/protocol.py"
   ],
   "platforms": [
     {
       "os": ["linux"],
       "accel": "cuda",
       "min_compute_capability": "7.5",
-      "note": "Release wheels are CUDA 13.0 only from 0.33.0, so the driver must support CUDA 13"
+      "note": "Release wheels are CUDA 13 only from 0.33.0, 13.2 since 0.35.0, so the driver must support CUDA 13"
     },
     {
       "os": ["linux"],
       "accel": "rocm",
-      "note": "ROCm 6.3 or newer on MI200, MI300, MI350, Radeon RX 7900 and RX 9000, Ryzen AI MAX and AI 300. Release wheels and images are ROCm 10.0 only from 0.34.0"
+      "note": "ROCm 6.3 or newer on MI200, MI300, MI350, Radeon RX 7900 and RX 9000, Ryzen AI MAX and AI 300. Release wheels and images are ROCm 10.1 from 0.35.0, and the wheels need Python 3.14; with another version pip installs the CUDA wheel instead"
     }
   ],
   "safetensors": ["BF16", "FP16", "FP8", "INT8", "AWQ", "GPTQ", "NVFP4", "MXFP4", "BNB_4BIT"],

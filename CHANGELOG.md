@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Changed
+
+- Twelve engine cards re-read against the releases out by December 22, SGLang
+  1.0.1, vLLM 0.35.0, llama.cpp 1.2.0, Ollama 0.40.25, KoboldCpp 1.127,
+  Lemonade 2026.51.5, llama-modchip 4.2.0, Strata 0.2.38, Project Maya 1.2.35,
+  Abyss 1.3.288, and the current ik_llama.cpp and ds4.
+  - The SGLang command is now `sglang serve --model-path <repo>`. Since 1.0,
+    `sglang serve <repo>` can run SGLang's own Cookbook command instead. Its
+    install line takes PyTorch's CUDA 13.4 build, the one SGLang is tested on.
+  - ds4's DeepSeek V4.1 Flash pack is the 1214 checkpoint, the one its script
+    downloads now, and its Qwen3.8-Flash-Next packs run on Strix Halo.
+  - Project Maya's GLM-5.3-Flash Maya-XS is listed for Intel Arc, as an
+    experiment.
+  - Abyss's GLM-5.3-Flash speeds are the ones its model cards give now, 47.4
+    and 34.6 tok/s.
+  - llama.cpp's release archives for macOS are for Apple silicon only since
+    v1.2.0, so its card says an Intel Mac needs a source build.
+
 ## [0.6.11] - 2026-12-22
 
 ### Added

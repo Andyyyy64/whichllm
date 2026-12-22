@@ -6,11 +6,11 @@
   "evidence": "documented",
   "upstream": {
     "github": "lemonade-sdk/lemonade",
-    "version": "2026.50.7",
-    "released_at": "2026-12-06",
+    "version": "2026.51.5",
+    "released_at": "2026-12-16",
     "status": "active"
   },
-  "checked_at": "2026-12-07",
+  "checked_at": "2026-12-22",
   "sources": [
     "https://github.com/lemonade-sdk/lemonade",
     "https://github.com/lemonade-sdk/lemonade/blob/main/docs/dev/backends-reference.md",
@@ -41,5 +41,5 @@
     "docs": "https://github.com/lemonade-sdk/lemonade"
   },
   "detect_binaries": ["lemonade"],
-  "note": "AMD's server. It runs GGUF through llama.cpp and, on Ryzen AI 300 NPUs, its own NPU backends, under Lemonade's model names such as Qwen3-0.6B-GGUF."
+  "note": "AMD's server. It runs GGUF through llama.cpp and, on Ryzen AI 300 NPUs, its own NPU backends, under Lemonade's model names such as Qwen3-0.6B-GGUF. Since 2026.51.5 it can also run Strata's Qwen models, as an experimental backend."
 }
