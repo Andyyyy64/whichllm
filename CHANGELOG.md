@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.6.11] - 2026-12-22
+
 ### Added
 
 - `--ignore-disk` and `--disk-path` for `whichllm` and `whichllm hardware`.
@@ -13,7 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   library on another drive was ranked against the wrong free space.
   `--disk-path` measures the volume holding a given path, `--ignore-disk`
   skips the check while the RAM and VRAM checks still run, and the hardware
-  panel names the volume it measured. (#339)
+  panel names the volume it measured. (#339, #340)
 
 ### Fixed
 
@@ -22,10 +24,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   Qwen4 Q4_K_M needs, although the file never had it, and ranked it first on
   a 16 GB M5 at 9.4 GB. The parameter count on the Hub now decides whether
   the table is inside, or the file's size when only the name gives a count.
+  (#345)
 - A whole Qwen4 file next to a spare copy of its table, as AtomicChat,
   dealignai and Xylolabs publish them, leaves the table on disk again. It
   counted as fully resident, and its llama.cpp command loaded the table
-  twice.
+  twice. (#345)
 - Artificial Analysis scores survive AA's move to index v5.1. v5.1 left
   most releases without an index while AA re-runs them, so since December
   19 whichllm read 15 mapped scores live instead of 48 and fell back to the
@@ -33,9 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   79.3. A release with no v5.1 value now keeps its value from the last v5.0.2
   leaderboard, archived on December 18, and v5.1 values go through a line
   fitted on 19 open releases on both versions. DeepSeek V4.1 Flash 1214 and
-  Nanbeige4.3-3B are mapped too.
+  Nanbeige4.3-3B are mapped too. (#343)
 - An index build is refused when the number of AA scores read live drops by
   more than half, so a fetch that quietly falls back shows up the same day.
+  (#343)
 - A layer split's speed is taken relative to the card the estimate is made
   on, the one with the most memory. It was taken relative to the fastest
   card, so when the larger card is the slower one the split was shown far too
@@ -43,7 +47,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   speed for a split that reads 1.25x as fast. Qwen3.8-27B then ranked at
   Q3_K_M on the 4060 Ti alone instead of Q5_K_M across both. Two cards with
   the same memory, such as an RTX 3090 and an RTX 4090, also gave the same
-  split a different speed depending on which one was listed first.
+  split a different speed depending on which one was listed first. (#338)
 - The Context column no longer stops one step short when a model's limit is
   not a multiple of 1,024. With room for 63,488 of a 64,000-token limit it
   showed 62,464. (#336)
@@ -51,7 +55,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   Apple's M4 and read 120 GB/s instead of 2,040, an RTX A1000 matched the
   A100, and a GTX 1650 SUPER could get the plain 1650's bandwidth. V100S,
   T4G, GH200 and five other cards that used to match by accident have
-  entries of their own. (#341)
+  entries of their own. (#341, #346)
 - VRAM headroom can no longer give an integrated GPU more memory. One with
   2 GB of its own fell under the 2 GB cutoff once the headroom was taken out
   and was handed the system RAM, so a laptop with an 8 GB card showed 20 GB
