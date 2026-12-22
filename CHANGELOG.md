@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- Artificial Analysis scores survive AA's move to index v5.1. v5.1 left
+  most releases without an index while AA re-runs them, so since December
+  19 whichllm read 15 mapped scores live instead of 48 and fell back to the
+  October snapshot for the rest. Qwen3.8-Flash-Next dropped from 91.7 to
+  79.3. A release with no v5.1 value now keeps its value from the last v5.0.2
+  leaderboard, archived on December 18, and v5.1 values go through a line
+  fitted on 19 open releases on both versions. DeepSeek V4.1 Flash 1214 and
+  Nanbeige4.3-3B are mapped too.
+- An index build is refused when the number of AA scores read live drops by
+  more than half, so a fetch that quietly falls back shows up the same day.
+
 ## [0.6.10] - 2026-12-07
 
 ### Added

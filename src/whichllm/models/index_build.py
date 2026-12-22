@@ -23,6 +23,11 @@ MAX_DROP_FROM_PREVIOUS = 0.2
 # Task scores cover far fewer models; a profile below this lost its source.
 MIN_TASK_SCORES = {"coding": 20, "vision": 15}
 MAX_TASK_DROP_FROM_PREVIOUS = 0.5
+# A fetch that falls back to stored AA values still fills the index, so only
+# the count read live shows it. AA's move to v5.1 on 2026-12-19 took it from
+# 48 to 15 while every build passed.
+MAX_AA_LIVE_DROP_FROM_PREVIOUS = 0.5
+_AA_INDEX_SOURCE = "Artificial Analysis Intelligence Index"
 
 # A release counts as recent and popular when it was published in the last
 # RECENT_DAYS and has at least RECENT_MIN_DOWNLOADS downloads. The build lists
@@ -255,4 +260,23 @@ def quality_problems(
                 problems.append(
                     f"{key} dropped from {before} to {now} since the previous index"
                 )
+        before_live, now_live = _aa_live(previous), _aa_live(payload)
+        if (
+            before_live
+            and now_live is not None
+            and now_live < before_live * (1 - MAX_AA_LIVE_DROP_FROM_PREVIOUS)
+        ):
+            problems.append(
+                f"Artificial Analysis scores read live dropped from {before_live} "
+                f"to {now_live} since the previous index"
+            )
     return problems
+
+
+def _aa_live(payload: dict) -> int | None:
+    """How many AA index scores a build read live; None before builds kept it."""
+    for source in payload.get("sources") or []:
+        if isinstance(source, dict) and source.get("name") == _AA_INDEX_SOURCE:
+            live = source.get("live")
+            return live if isinstance(live, int) else None
+    return None

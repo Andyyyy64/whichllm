@@ -121,7 +121,9 @@ async def fetch_benchmark_data(model_ids: Iterable[str] = ()) -> BenchmarkData:
         AA_SNAPSHOT_READ_AT,
     )
 
-    aa_live = aa_result != benchmark_sources.get_aa_curated_fallback()
+    # How many scores the leaderboard itself gave today, so the index shows
+    # (and the build gates on) a fetch that quietly fell back to stored values.
+    aa_live = len(getattr(aa_result, "live", ()))
     sources.append(
         _source(
             "Artificial Analysis Intelligence Index",
@@ -131,6 +133,7 @@ async def fetch_benchmark_data(model_ids: Iterable[str] = ()) -> BenchmarkData:
             + f"{AA_SNAPSHOT_READ_AT} snapshot",
             aa_result,
             estimated=len(benchmark_sources.AA_PEER_IDS),
+            live=aa_live,
         )
     )
     sources.append(
@@ -209,7 +212,12 @@ async def fetch_benchmark_data(model_ids: Iterable[str] = ()) -> BenchmarkData:
 
 
 def _source(
-    name: str, scores: str, version: str, entries: dict, estimated: int = 0
+    name: str,
+    scores: str,
+    version: str,
+    entries: dict,
+    estimated: int = 0,
+    live: int | None = None,
 ) -> dict:
     source = {
         "name": name,
@@ -219,6 +227,8 @@ def _source(
     }
     if estimated:
         source["hand_estimates"] = estimated
+    if live is not None:
+        source["live"] = live
     return source
 
 
