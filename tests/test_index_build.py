@@ -283,3 +283,38 @@ def test_large_task_score_drop_is_refused():
         _healthy_payload(tasks=25), ModelFetchReport(), _healthy_payload(tasks=80)
     )
     assert any("coding task scores dropped from 80 to 25" in p for p in problems)
+
+
+def _with_aa_live(payload: dict, live: int | None) -> dict:
+    source = {"name": "Artificial Analysis Intelligence Index", "entries": 130}
+    if live is not None:
+        source["live"] = live
+    payload["sources"] = [source]
+    return payload
+
+
+def test_a_drop_in_aa_scores_read_live_is_refused():
+    # AA's move to v5.1 left most releases without an index; every build
+    # passed while the count read live fell to a third.
+    previous = _with_aa_live(_healthy_payload(), 47)
+    problems = index_build.quality_problems(
+        _with_aa_live(_healthy_payload(), 15), ModelFetchReport(), previous
+    )
+    assert any("read live dropped from 47 to 15" in p for p in problems)
+
+
+def test_aa_live_counts_are_gated_only_once_an_index_has_one():
+    previous = _with_aa_live(_healthy_payload(), None)
+    assert (
+        index_build.quality_problems(
+            _with_aa_live(_healthy_payload(), 15), ModelFetchReport(), previous
+        )
+        == []
+    )
+    previous = _with_aa_live(_healthy_payload(), 47)
+    assert (
+        index_build.quality_problems(
+            _with_aa_live(_healthy_payload(), 40), ModelFetchReport(), previous
+        )
+        == []
+    )
