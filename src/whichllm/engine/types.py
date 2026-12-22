@@ -57,7 +57,8 @@ class CompatibilityResult:
     engine_alternatives: list = field(default_factory=list)
     uses_multi_gpu: bool = False
     multi_gpu_effective_vram_bytes: int | None = None
-    # Decode speed of the layer split relative to the best single card.
+    # Decode speed of the layer split relative to the card with the most
+    # memory alone, which the speed estimate is made on.
     multi_gpu_speed_factor: float = 1.0
     multi_gpu_identical: bool = False
     # Hugging Face weights split evenly over this many GPUs with vLLM's or
