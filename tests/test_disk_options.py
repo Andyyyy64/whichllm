@@ -171,6 +171,22 @@ def test_panel_names_a_windows_volume(monkeypatch):
     assert r"Disk free: 900.0 GB (at D:\models)" in shown
 
 
+def test_a_drive_root_is_shown_as_typed(monkeypatch):
+    # Rich doubles a trailing backslash when it escapes, so "D:\\" came out as
+    # "D:\\\\" in the panel, and repr() did the same in the errors.
+    shown = _shown(_hw(disk_path="D:\\", disk_free_bytes=900 * _GiB), monkeypatch)
+    assert "Disk free: 900.0 GB (at D:\\)" in shown
+
+    buf = StringIO()
+    monkeypatch.setattr(
+        "whichllm.cli_options.console",
+        Console(file=buf, force_terminal=False, width=200),
+    )
+    with pytest.raises(Exit):
+        _validate_disk_flags(False, r"Q:\models\[old]")
+    assert r"--disk-path 'Q:\models\[old]' does not exist." in buf.getvalue()
+
+
 def test_panel_names_the_measured_volume(monkeypatch):
     shown = _shown(
         _hw(disk_path="/mnt/models", disk_free_bytes=900 * _GiB), monkeypatch

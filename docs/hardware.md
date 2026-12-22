@@ -185,6 +185,8 @@ RAM comes from `psutil.virtual_memory()`, which also gives the RAM free right
 now. The free figure is shown and written to `--json`; fit checks keep using
 the total less a reserve unless `--ram-budget auto` asks for the free figure.
 Disk free space is checked under the user's home directory by default.
+`--disk-path` checks the volume holding another path, and `--ignore-disk`
+skips the check.
 
 ## GPU simulation
 

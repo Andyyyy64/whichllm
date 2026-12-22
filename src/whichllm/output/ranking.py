@@ -189,7 +189,9 @@ def display_hardware(hw: HardwareInfo) -> None:
     else:
         disk = _format_bytes(hw.disk_free_bytes)
         if hw.disk_path:
-            disk += f" (at {escape(hw.disk_path)})"
+            # Escaped with the closing bracket in place, because Rich doubles
+            # a backslash at the very end of what it escapes.
+            disk += escape(f" (at {hw.disk_path})")
     lines.append(f"[bold blue]Disk free:[/] {disk}")
     lines.append(f"[bold blue]OS:[/] {hw.os}")
     for note in hw.budget_notes:
