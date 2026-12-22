@@ -279,14 +279,14 @@ def _apply_disk_options(
             free = shutil.disk_usage(disk_path).free
         except OSError:
             console.print(
-                f"[red]Error:[/] Could not read free space at "
-                f"{escape(repr(disk_path))}."
+                "[red]Error:[/] Could not read free space at "
+                + escape(f"'{disk_path}'.")
             )
             raise typer.Exit(code=1)
         if free == 0:
             console.print(
-                f"[red]Error:[/] No free space left at "
-                f"{escape(repr(disk_path))}; nothing fits on a full volume."
+                "[red]Error:[/] No free space left at "
+                + escape(f"'{disk_path}'; nothing fits on a full volume.")
             )
             raise typer.Exit(code=1)
         hardware.disk_free_bytes = free

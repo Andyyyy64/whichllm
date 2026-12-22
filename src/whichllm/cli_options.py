@@ -74,7 +74,7 @@ def _validate_disk_flags(ignore_disk: bool, disk_path: str | None) -> str | None
     path = os.path.expanduser(disk_path)
     if not os.path.exists(path):
         console.print(
-            f"[red]Error:[/] --disk-path {escape(repr(disk_path))} does not exist."
+            "[red]Error:[/] " + escape(f"--disk-path '{disk_path}' does not exist.")
         )
         raise typer.Exit(code=1)
     return path
