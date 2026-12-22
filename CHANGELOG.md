@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- A GGUF whose n-gram table is in another repository no longer looks smaller
+  than it is. whichllm took the table out of the memory Yanyun233's 19.6 GB
+  Qwen4 Q4_K_M needs, although the file never had it, and ranked it first on
+  a 16 GB M5 at 9.4 GB. The parameter count on the Hub now decides whether
+  the table is inside, or the file's size when only the name gives a count.
+- A whole Qwen4 file next to a spare copy of its table, as AtomicChat,
+  dealignai and Xylolabs publish them, leaves the table on disk again. It
+  counted as fully resident, and its llama.cpp command loaded the table
+  twice.
 - Artificial Analysis scores survive AA's move to index v5.1. v5.1 left
   most releases without an index while AA re-runs them, so since December
   19 whichllm read 15 mapped scores live instead of 48 and fell back to the
