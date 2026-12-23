@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- 59 more packs on the cards of four engines that bring their own models.
+  - Project Maya gets DeepSeek-V4.1-Flash-1214, Hy4-Flash, Ling-3.2-air,
+    Mistral 5 Nano, Inkling 2 Mini and Small, Qwen4-35B-A3B and a smaller
+    GLM-5.3.
+  - Abyss gets DeepSeek-V4.1-Flash-1214, Hydra-1-Flash, Hy4-Flash,
+    Xing4.1-Preview, MemT-1.0-Flash, Mistral 5 Nano and a 16 GB GPU build of
+    Ornith-1.5-397B.
+  - Strata gets Qwen4-35B-A3B, Ornith-1.5-35B-A3B, Mistral 5 Nano, Hy4-Flash,
+    Ling 3.2 Air, Inkling 2 Mini, Muse-Glimmer 1.5 30B and Swift 1.5.
+  - ds4 gets Mistral 5 Nano and Flash.
+  - Inkling 2 Mini now ranks on 12 and 16 GB GPUs through Strata and Project
+    Maya, and Qwen4-35B-A3B's row names the engines that also run it. Several
+    of the other models are not in the daily index yet, and their packs can
+    only rank once they are.
+
 ### Changed
 
 - Twelve engine cards re-read against the releases out by December 22, SGLang
