@@ -92,6 +92,10 @@ GPU_BANDWIDTH: dict[str, float] = {
     # NVIDIA Data Center
     "H100": 3350.0,
     "H200": 4800.0,
+    # The driver's "480GB" is the CPU's LPDDR5X, next to 96 GB of HBM3. Peaks
+    # from NVIDIA's Grace Performance Tuning Guide.
+    "GH200 144G": 4900.0,
+    "GH200": 4000.0,
     "DGX Spark": 273.0,
     "GB10": 273.0,
     # NVIDIA Jetson Orin — unified LPDDR, theoretical peak like every other

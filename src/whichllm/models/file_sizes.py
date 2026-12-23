@@ -24,7 +24,11 @@ from dataclasses import dataclass
 import httpx
 
 from whichllm.engine.quantization import infer_non_gguf_quant_type
-from whichllm.models.gguf import _extract_gguf_variants, extract_lookup_files
+from whichllm.models.gguf import (
+    _extract_gguf_variants,
+    extract_lookup_files,
+    holds_no_whole_model,
+)
 from whichllm.models.hf import _hf_api_url, _hf_headers
 from whichllm.models.http import get_with_retries
 from whichllm.models.types import LookupFile, ModelInfo
@@ -43,6 +47,8 @@ class SizeReport:
     failed: int = 0
     # Repositories past the per-build cap; they keep their estimates.
     pending: int = 0
+    # Repositories left out because their files are too small to be a model.
+    dropped: int = 0
 
 
 def is_quantized_checkpoint(model: ModelInfo) -> bool:
@@ -125,7 +131,9 @@ def _checkpoint_bytes(data: dict) -> int:
 def _apply_sizes(model: ModelInfo, data: dict) -> bool:
     if model.gguf_variants:
         variants = _extract_gguf_variants(data, model.parameter_count)
-        if not variants or any(v.is_estimated for v in variants):
+        # Without variants, the files the names gave a quant for were heads or
+        # drafts, and the model has a name that gives none.
+        if any(v.is_estimated for v in variants):
             return False
         model.gguf_variants = variants
         model.lookup_files = extract_lookup_files(data)
@@ -140,7 +148,11 @@ async def fill_file_sizes(
     *,
     max_requests: int = MAX_SIZE_REQUESTS,
 ) -> SizeReport:
-    """Replace estimated sizes with the files' real sizes, in place."""
+    """Replace estimated sizes with the files' real sizes, in place.
+
+    A repository whose GGUFs turn out too small to be the model, such as a LoRA
+    published as "IQ3_S", is taken out of ``models``.
+    """
     report = SizeReport()
     known = {m["id"]: m for m in (previous or {}).get("models", []) if m.get("sha")}
     todo: list[ModelInfo] = []
@@ -165,6 +177,7 @@ async def fill_file_sizes(
 
     semaphore = asyncio.Semaphore(_CONCURRENCY)
     rate_limited = False
+    dropped: set[str] = set()
     async with httpx.AsyncClient(
         timeout=30.0, follow_redirects=True, headers=_hf_headers()
     ) as client:
@@ -191,6 +204,11 @@ async def fill_file_sizes(
                     logger.debug("File sizes for %s failed: %s", model.id, exc)
                     report.failed += 1
                     return
+            if model.gguf_variants and holds_no_whole_model(
+                data, model.parameter_count
+            ):
+                dropped.add(model.id)
+                return
             if not _apply_sizes(model, data):
                 report.failed += 1
                 return
@@ -199,4 +217,7 @@ async def fill_file_sizes(
             report.fetched += 1
 
         await asyncio.gather(*(fill(model) for model in todo))
+    if dropped:
+        models[:] = [model for model in models if model.id not in dropped]
+        report.dropped = len(dropped)
     return report

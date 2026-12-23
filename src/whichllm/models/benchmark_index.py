@@ -6,17 +6,12 @@ import math
 import re
 import statistics
 
+from whichllm.models.parameters import params_b_from_name
+
 
 def _extract_params_b_from_id(model_id: str) -> float | None:
     """Extract parameter size in billions from model ID text."""
-    lower = model_id.lower()
-    matches = re.findall(r"(\d+(?:\.\d+)?)b(?![a-z])(?:-a\d+(?:\.\d+)?b)?", lower)
-    if not matches:
-        return None
-    try:
-        return max(float(v) for v in matches)
-    except ValueError:
-        return None
+    return params_b_from_name(model_id)
 
 
 def _extract_model_lines(model_id: str) -> list[str]:
@@ -30,7 +25,7 @@ def _extract_model_lines(model_id: str) -> list[str]:
 
     lines: list[str] = []
     cleaned = re.sub(
-        r"-\d+(\.\d+)?b(-a\d+b)?(-[a-z][-a-z0-9]*)*$",
+        r"-\d+(\.\d+)?(b(-a\d+b)?|t-a\d+b)(-[a-z][-a-z0-9]*)*$",
         "",
         stripped,
     )
