@@ -6,9 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.6.11] - 2026-12-23
+
 ### Added
 
+- `--ignore-disk` and `--disk-path` for `whichllm` and `whichllm hardware`.
+  The disk-space fit check only read the home directory's volume, so a model
+  library on another drive was ranked against the wrong free space.
+  `--disk-path` measures the volume holding a given path, `--ignore-disk`
+  skips the check while the RAM and VRAM checks still run, and the hardware
+  panel names the volume it measured. (#339, #340)
 - 59 more packs on the cards of four engines that bring their own models.
+  (#352)
   - Project Maya gets DeepSeek-V4.1-Flash-1214, Hy4-Flash, Ling-3.2-air,
     Mistral 5 Nano, Inkling 2 Mini and Small, Qwen4-35B-A3B and a smaller
     GLM-5.3.
@@ -28,7 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Twelve engine cards re-read against the releases out by December 22, SGLang
   1.0.1, vLLM 0.35.0, llama.cpp 1.2.0, Ollama 0.40.25, KoboldCpp 1.127,
   Lemonade 2026.51.5, llama-modchip 4.2.0, Strata 0.2.38, Project Maya 1.2.35,
-  Abyss 1.3.288, and the current ik_llama.cpp and ds4.
+  Abyss 1.3.288, and the current ik_llama.cpp and ds4. (#350)
   - The SGLang command is now `sglang serve --model-path <repo>`. Since 1.0,
     `sglang serve <repo>` can run SGLang's own Cookbook command instead. Its
     install line takes PyTorch's CUDA 13.4 build, the one SGLang is tested on.
@@ -40,26 +49,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
     and 34.6 tok/s.
   - llama.cpp's release archives for macOS are for Apple silicon only since
     v1.2.0, so its card says an Intel Mac needs a source build.
-
-### Fixed
-
-- SGLang is no longer suggested for MXFP4 weights, such as gpt-oss, on RTX 40
-  and older cards. Since 1.0 it unpacks the experts to BF16 there, about four
-  times the size whichllm estimated, and the runner that keeps them packed
-  refuses those cards. vLLM is still suggested when the model fits in VRAM.
-- MXFP4 weights are no longer ranked on RTX 20 and older cards. Both vLLM and
-  SGLang need Ampere or newer for them.
-
-## [0.6.11] - 2026-12-22
-
-### Added
-
-- `--ignore-disk` and `--disk-path` for `whichllm` and `whichllm hardware`.
-  The disk-space fit check only read the home directory's volume, so a model
-  library on another drive was ranked against the wrong free space.
-  `--disk-path` measures the volume holding a given path, `--ignore-disk`
-  skips the check while the RAM and VRAM checks still run, and the hardware
-  panel names the volume it measured. (#339, #340)
 
 ### Fixed
 
@@ -104,6 +93,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   2 GB of its own fell under the 2 GB cutoff once the headroom was taken out
   and was handed the system RAM, so a laptop with an 8 GB card showed 20 GB
   models as running fully on the GPU. (#342)
+- SGLang is no longer suggested for MXFP4 weights, such as gpt-oss, on RTX 40
+  and older cards. Since 1.0 it unpacks the experts to BF16 there, about four
+  times the size whichllm estimated, and the runner that keeps them packed
+  refuses those cards. vLLM is still suggested when the model fits in VRAM.
+  (#351)
+- MXFP4 weights are no longer ranked on RTX 20 and older cards. Both vLLM and
+  SGLang need Ampere or newer for them. (#351)
 
 ## [0.6.10] - 2026-12-07
 

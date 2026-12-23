@@ -621,8 +621,10 @@ only where the weights fit in GPU memory, on one card or split evenly over
 several, since vLLM and SGLang serve them from there. An MoE past one card's
 VRAM also counts when SGLang can page its experts in from RAM, which takes
 BF16, FP16, FP8, AWQ, GPTQ, NVFP4 or MXFP4 experts and room to pin every
-expert in RAM (about half the RAM under WSL). NVFP4
+expert in RAM (about half the RAM under WSL). NVFP4, MXFP4
 and FP8 checkpoints also need compute capability 8.0 or newer (Ampere), since
-vLLM serves them through its Marlin kernels there. An NVFP4 pick on a GPU
+vLLM serves them through its Marlin kernels there. SGLang is only considered
+for MXFP4 from compute capability 9.0, because it unpacks the experts to BF16
+on older GPUs. An NVFP4 pick on a GPU
 older than Blackwell carries a note that it runs through weight-only FP4
 kernels rather than native FP4.
