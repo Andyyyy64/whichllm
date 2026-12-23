@@ -22,6 +22,7 @@ def test_apu_gpu_memory_is_carve_out_plus_gtt(tmp_path):
     (gpu,) = amd._detect_from_sysfs(tmp_path)
     assert gpu.shared_memory
     assert gpu.vram_bytes == 512 * 1024**2 + 64 * _GiB
+    assert gpu.gtt_bytes == 64 * _GiB
 
 
 def test_discrete_gpu_ignores_gtt(tmp_path):
