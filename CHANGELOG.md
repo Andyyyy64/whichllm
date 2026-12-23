@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
-## [0.6.11] - 2026-12-23
+## [0.6.11] - 2026-12-24
 
 ### Added
 
@@ -85,10 +85,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   not a multiple of 1,024. With room for 63,488 of a 64,000-token limit it
   showed 62,464. (#336)
 - GPU names match the built-in tables on whole words. An A800 SXM4 matched
-  Apple's M4 and read 120 GB/s instead of 2,040, an RTX A1000 matched the
-  A100, and a GTX 1650 SUPER could get the plain 1650's bandwidth. V100S,
-  T4G, GH200 and five other cards that used to match by accident have
-  entries of their own. (#341, #346)
+  Apple's M4 and read 120 GB/s instead of 2,040, a Quadro P1000 matched the
+  P100 and read 732 instead of 96, and a GTX 1650 SUPER could get the plain
+  1650's bandwidth. Cards the tables leave out now get their CUDA compute
+  capability from the bundled GPU database, as their bandwidth already did.
+  (#341, #346, #356)
+- More cards are recognized by the name their driver gives. An A40, an RTX PRO
+  6000 Blackwell Workstation Edition and the 6 GB RTX 3050 laptop GPU had no
+  bandwidth or compute capability, so their rows had no speed and vLLM and
+  SGLang were never suggested. (#356)
+- Mistral-Large-4-1T-A52B is a 1T model with 52B active. whichllm read the
+  52B as its whole size and ranked it on 24 GB cards. (#356)
+- LoRAs, steering vectors and weights in formats no listed engine reads, such
+  as EXL3, Basalt and kaiPTQ, are left out of the index. Their size came from
+  the name, so a 100 MB LoRA for Qwen4-35B-A3B ranked as the 35B model, and an
+  EXL3 build was first on 6 GB cards. (#356)
+- An MTP head published as "mtp-<model>.gguf" is no longer offered as the
+  model when its real size isn't known yet. (#356)
 - VRAM headroom can no longer give an integrated GPU more memory. One with
   2 GB of its own fell under the 2 GB cutoff once the headroom was taken out
   and was handed the system RAM, so a laptop with an 8 GB card showed 20 GB

@@ -102,6 +102,7 @@ async def build_index(
                 "fetched": sizes.fetched,
                 "failed": sizes.failed,
                 "pending": sizes.pending,
+                "dropped": sizes.dropped,
             },
             "frontier_failed": len(report.failed),
             "task_scores": {p: len(s) for p, s in sorted(benchmarks.tasks.items())},

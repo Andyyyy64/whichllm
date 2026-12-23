@@ -287,6 +287,74 @@ def _engine_only(data: dict) -> bool:
     )
 
 
+# Weights only their own engine reads, none of which whichllm has a card for.
+_OTHER_ENGINE_TAGS = frozenset(
+    {"exl2", "exl3", "exllamav2", "exllamav3", "trellis", "basalt"}
+)
+# Formats inside a GGUF that llama.cpp can't read (kaitchup's, for kaiLLM).
+_OTHER_ENGINE_GGUF_TAGS = frozenset({"kaiptq"})
+_HF_WEIGHTS_RE = re.compile(
+    r"(?!adapter_)[^/]+\.safetensors|consolidated[^/]*\.pth"
+    r"|pytorch_model[^/]*\.bin|(?:model|pytorch_model)[^/]*\.index\.json"
+)
+_HF_CONFIGS = frozenset({"config.json", "params.json"})
+# llama.cpp converts a LoRA to one of these, whatever the model it goes with.
+_ADAPTER_QUANTS = frozenset({"F32", "F16", "BF16", "Q8_0"})
+_MAX_ADAPTER_SHARE = 0.02
+
+
+def _is_adapter(model: ModelInfo, data: dict) -> bool:
+    """True when the GGUFs are a LoRA or steering vectors for another model.
+
+    The Hub's total is that of the first GGUF, and a LoRA can sit next to the
+    merged model (abdfaith84's Mimar), so a file at a quant no LoRA has keeps
+    the repository in.
+    """
+    gguf = data.get("gguf")
+    total = gguf.get("total") if isinstance(gguf, dict) else None
+    return bool(
+        model.base_model_relation == "adapter"
+        and isinstance(total, int)
+        and 0 < total < model.parameter_count * _MAX_ADAPTER_SHARE
+        and all(v.quant_type in _ADAPTER_QUANTS for v in model.gguf_variants)
+    )
+
+
+def _holds_a_model(model: ModelInfo, data: dict) -> bool:
+    """False when no engine whichllm knows could load anything in the repo.
+
+    The size of such a repository comes from its name, so a 100 MB LoRA for
+    Qwen4-35B-A3B would rank as the 35B model itself.
+    """
+    names = [
+        sib.get("rfilename", "")
+        for sib in data.get("siblings") or []
+        if isinstance(sib, dict)
+    ]
+    if not names:
+        return True
+    tags = {tag.casefold() for tag in model.tags}
+    if tags & _OTHER_ENGINE_GGUF_TAGS or _is_adapter(model, data):
+        return False
+    if model.gguf_variants:
+        return True
+    if tags & _OTHER_ENGINE_TAGS:
+        return False
+    if _HF_CONFIGS & set(names) and any(_HF_WEIGHTS_RE.fullmatch(n) for n in names):
+        return True
+    # A GGUF whose name gives no quant is still a model, unless all the
+    # repository has besides is an adapter.
+    return "adapter_config.json" not in names and any(
+        name.endswith(".gguf") for name in names
+    )
+
+
+def parse_catalog_model(data: dict) -> ModelInfo | None:
+    """Parse a repository for the catalog, or None when it is not a model."""
+    model = _parse_model(data)
+    return model if model and _holds_a_model(model, data) else None
+
+
 def _parse_model(data: dict) -> ModelInfo | None:
     """Parse HF API response into ModelInfo."""
     model_id = data.get("id", "")
