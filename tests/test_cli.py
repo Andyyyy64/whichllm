@@ -163,6 +163,27 @@ def test_apply_gpu_overrides_updates_detected_shared_memory_gpu():
     assert hw.gpus[0].vram_overridden is True
 
 
+def test_vram_override_on_an_apu_moves_its_gtt_with_it():
+    hw = HardwareInfo(
+        gpus=[
+            GPUInfo(
+                name="Strix Halo",
+                vendor="amd",
+                vram_bytes=64 * 1024**3,
+                shared_memory=True,
+                gtt_bytes=62 * 1024**3,
+            )
+        ],
+        ram_bytes=126 * 1024**3,
+    )
+
+    _apply_gpu_overrides(hw, cpu_only=False, gpu=None, vram=100.0)
+
+    # The 2 GB carve-out stays, so 98 of the 100 GB come out of RAM.
+    assert hw.gpus[0].vram_bytes == 100 * 1024**3
+    assert hw.gpus[0].gtt_bytes == 98 * 1024**3
+
+
 def test_apply_gpu_overrides_updates_selected_detected_gpu_only():
     hw = HardwareInfo(
         gpus=[

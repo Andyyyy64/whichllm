@@ -18,6 +18,9 @@ class GPUInfo:
     # Apple Silicon: the whole unified memory, when vram_bytes is only the
     # part Metal lets the GPU use.
     unified_memory_bytes: int | None = None
+    # AMD on Linux: the GTT, system RAM the amdgpu driver lets the GPU map.
+    # A shared-memory APU's vram_bytes includes it.
+    gtt_bytes: int = 0
     # The PCIe link the GPU and its slot support together. Shown only.
     pcie_generation: int | None = None
     pcie_lanes: int | None = None

@@ -204,7 +204,12 @@ def _apply_gpu_overrides(
         if vram is not None:
             # On a detected Mac, --vram states the GPU's limit directly (for
             # example after raising iogpu.wired_limit_mb).
-            target_gpu.vram_bytes = int(vram * _GiB)
+            vram_bytes = int(vram * _GiB)
+            if target_gpu.shared_memory and target_gpu.gtt_bytes > 0:
+                # The carve-out is fixed in the BIOS, so the rest is GTT.
+                carve_out = target_gpu.vram_bytes - target_gpu.gtt_bytes
+                target_gpu.gtt_bytes = max(0, vram_bytes - carve_out)
+            target_gpu.vram_bytes = vram_bytes
             target_gpu.usable_vram_bytes = None
             target_gpu.vram_overridden = True
             target_gpu.unified_memory_bytes = None

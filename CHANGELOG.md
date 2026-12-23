@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- An AMD APU can keep the layers its GPU has no room for on the CPU, as a Mac
+  already could. With the GTT known, as on Strix Halo, every model larger than
+  the GPU's memory counted as CPU only, although llama.cpp splits those between
+  the GPU and the CPU. `--vram` on such an APU now changes how much RAM is left
+  for the CPU as well.
+
 ## [0.6.11] - 2026-12-24
 
 ### Added

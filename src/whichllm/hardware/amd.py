@@ -62,6 +62,7 @@ def _make_gpu(
         rocm_version=rocm_version,
         memory_bandwidth_gbps=resolve_detected_bandwidth(name, vram_bytes),
         shared_memory=shared_memory,
+        gtt_bytes=gtt_bytes,
     )
 
 

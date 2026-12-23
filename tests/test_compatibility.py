@@ -183,6 +183,58 @@ def test_shared_memory_amd_apu_uses_system_memory_pool():
     assert not any("cpu only" in w.lower() for w in result.warnings)
 
 
+def _radeon_780m_laptop(gtt_bytes: int = 15 * _GiB) -> HardwareInfo:
+    """A 32 GB laptop with a 512 MB carve-out."""
+    return HardwareInfo(
+        gpus=[
+            GPUInfo(
+                name="Radeon 780M",
+                vendor="amd",
+                vram_bytes=512 * 1024**2 + 15 * _GiB,
+                memory_bandwidth_gbps=60.0,
+                shared_memory=True,
+                gtt_bytes=gtt_bytes,
+            )
+        ],
+        cpu_name="AMD Ryzen 7 7840U",
+        cpu_cores=8,
+        ram_bytes=31 * _GiB,
+        disk_free_bytes=200 * _GiB,
+        os="linux",
+    )
+
+
+def test_amd_apu_keeps_the_layers_past_its_gtt_on_the_cpu():
+    model = _make_model(30_000_000_000)
+    variant = _make_variant(18 * _GiB)
+
+    result = check_compatibility(model, variant, _radeon_780m_laptop())
+
+    assert result.can_run is True
+    assert result.fit_type == "partial_offload"
+    assert any("shared system memory" in w for w in result.warnings)
+
+
+def test_amd_apu_does_not_count_its_gtt_twice():
+    # 15.5 GB on the GPU and 26.35 GB of usable RAM, but the two share the
+    # 15 GB GTT, so a 27 GB model does not fit.
+    model = _make_model(45_000_000_000)
+    variant = _make_variant(27 * _GiB)
+
+    result = check_compatibility(model, variant, _radeon_780m_laptop())
+
+    assert result.can_run is False
+
+
+def test_amd_apu_with_an_unknown_gtt_does_not_offload():
+    model = _make_model(30_000_000_000)
+    variant = _make_variant(18 * _GiB)
+
+    result = check_compatibility(model, variant, _radeon_780m_laptop(gtt_bytes=0))
+
+    assert result.fit_type == "cpu_only"
+
+
 def test_windows_shared_memory_amd_apu_does_not_emit_rocm_warning():
     model = _make_model(8_000_000_000)
     variant = _make_variant(6_000_000_000)
