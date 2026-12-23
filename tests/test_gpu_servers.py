@@ -130,7 +130,7 @@ def test_the_run_line_serves_the_repo_and_names_the_other_server():
     assert build_recipe(row, 8192) is None
     recipe = build_server_recipe(row)
     assert recipe.command == "vllm serve Qwen/Qwen3-8B-AWQ --max-model-len auto"
-    assert recipe.others == (("sglang", "sglang serve Qwen/Qwen3-8B-AWQ"),)
+    assert recipe.others == (("sglang", "sglang serve --model-path Qwen/Qwen3-8B-AWQ"),)
 
     as_json = _recipe_json(row, 8192)
     assert as_json["engine"] == "vllm"
@@ -269,7 +269,10 @@ def test_a_model_past_one_gpu_is_split_evenly_over_four():
         "--tensor-parallel-size 4"
     )
     assert recipe.others == (
-        ("sglang", "sglang serve org/Llama-3.3-70B-Instruct-AWQ --tp-size 4"),
+        (
+            "sglang",
+            "sglang serve --model-path org/Llama-3.3-70B-Instruct-AWQ --tp-size 4",
+        ),
     )
     assert recipe.notes == (
         "Splits the weights evenly over 4 GPUs with tensor parallelism.",
@@ -302,7 +305,7 @@ def test_an_moe_past_vram_runs_with_paged_experts_on_one_gpu():
 
     recipe = build_server_recipe(row)
     assert recipe.command == (
-        "sglang serve Qwen/Qwen3-30B-A3B-GPTQ-Int4 --enable-paged-experts "
+        "sglang serve --model-path Qwen/Qwen3-30B-A3B-GPTQ-Int4 --enable-paged-experts "
         f"--paged-experts-num-resident {row.paged_experts_resident} "
         "--mem-fraction-static 0.88"
     )

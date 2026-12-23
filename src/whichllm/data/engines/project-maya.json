@@ -6,18 +6,20 @@
   "evidence": "documented",
   "upstream": {
     "github": "mw00/project-maya",
-    "version": "1.1.57",
-    "released_at": "2026-11-09",
+    "version": "1.2.35",
+    "released_at": "2026-12-21",
     "status": "active",
     "track": "minor"
   },
-  "checked_at": "2026-11-11",
+  "checked_at": "2026-12-22",
   "sources": [
     "https://github.com/mw00/project-maya/blob/main/README.md",
     "https://github.com/mw00/project-maya/blob/main/docs/MODELS.md",
     "https://github.com/mw00/project-maya/blob/main/docs/MEMORY.md",
     "https://github.com/mw00/project-maya/blob/main/docs/GLM53.md",
     "https://github.com/mw00/project-maya/blob/main/docs/SETUP.md",
+    "https://github.com/mw00/project-maya/blob/main/docs/INTEL_ARC.md",
+    "https://github.com/mw00/project-maya/blob/main/docs/METAL.md",
     "https://huggingface.co/peasantsmith/GLM-5.3-Flash-Maya-GGUF",
     "https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF",
     "https://huggingface.co/peasantsmith/MiniMax-M3.1-Flash-Maya-GGUF"
@@ -38,7 +40,12 @@
     {
       "os": ["linux", "windows"],
       "accel": "rocm",
-      "note": "RX 7900, Radeon AI PRO R9700 and RX 9070, Strix Halo and Gorgon Halo"
+      "note": "RX 7900, Radeon AI PRO R9700 and RX 9070, Strix Halo and Gorgon Halo; RX 9060 XT, 6700 XT, 6800 and 6900 are not validated yet"
+    },
+    {
+      "os": ["linux", "windows"],
+      "accel": "sycl",
+      "note": "preview, on a discrete Arc A or B series card with 8 GB or more; of the models here only GLM-5.3-Flash Maya-XS"
     },
     {
       "os": ["darwin"],
@@ -91,7 +98,14 @@
           "repo": "peasantsmith/GLM-5.3-Flash-Maya-GGUF",
           "quant": "IQ1_S",
           "launch": "./setup.sh --model glm-maya-xs",
-          "requires": {"disk_gb": 74.5, "memory_gb": 88, "ssd": {"ram_gb": 32}, "nvme": true}
+          "requires": {"disk_gb": 74.5, "memory_gb": 88, "ssd": {"ram_gb": 32}, "nvme": true},
+          "platforms": [
+            {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
+            {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
+            {"os": ["linux", "windows"], "accel": "rocm"},
+            {"os": ["linux", "windows"], "accel": "sycl", "note": "experimental"},
+            {"os": ["darwin"], "accel": "metal", "note": "experimental, not yet run with the real model"}
+          ]
         },
         {
           "id": "glm-maya-m",
@@ -170,7 +184,7 @@
         {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
         {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
         {"os": ["linux", "windows"], "accel": "rocm"},
-        {"os": ["darwin"], "accel": "metal", "note": "experimental"}
+        {"os": ["darwin"], "accel": "metal", "note": "experimental, text only; built by hand, the setup does not offer it"}
       ],
       "packs": [
         {
@@ -193,5 +207,5 @@
       ]
     }
   ],
-  "note": "Runs four large MoE models on engines built for each. memory_gb is the VRAM and RAM together that its docs recommend for keeping the whole model in memory, and every model also runs from 32 GB of RAM, reading the rest from the SSD. The engine pins all but about 6 GB of free RAM while it runs."
+  "note": "Runs large MoE models on engines built for each. It also runs DeepSeek-V4.1-Flash-1214, Hy4-Flash, Ling-3.2-air, Mistral 5 Nano, Inkling 2 Small and Mini, and Qwen4-35B-A3B, which have no packs here yet. memory_gb is the VRAM and RAM together that its docs recommend for keeping the whole model in memory, and the models here also run from 32 GB of RAM, reading the rest from the SSD. It does not run under WSL2, except on Intel Arc. The engine pins all but about 6 GB of free RAM while it runs."
 }

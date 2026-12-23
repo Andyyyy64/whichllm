@@ -8,7 +8,7 @@
     "github": "antirez/ds4",
     "status": "active"
   },
-  "checked_at": "2026-11-11",
+  "checked_at": "2026-12-22",
   "sources": [
     "https://github.com/antirez/ds4/blob/main/README.md",
     "https://github.com/antirez/ds4/blob/main/docs/MODELS.md",
@@ -79,9 +79,9 @@
       ]
     },
     {
-      "id": "deepseek-v4.1-flash-1017",
+      "id": "deepseek-v4.1-flash-1214",
       "name": "DeepSeek V4.1 Flash",
-      "base": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "base": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
       "note": "189 GiB of Engram tables stay on disk in every mode, so keep the file on a fast local SSD. Text only on CUDA and ROCm.",
       "packs": [
         {
@@ -89,7 +89,7 @@
           "name": "Q2 imatrix",
           "repo": "antirez/deepseek-v4.1-flash-gguf",
           "quant": "IQ2_XXS",
-          "launch": "./download_model.sh ds41f-q2 && ./ds4-server -m gguf/DeepSeek-V4.1-Flash-1017-IQ2_XXS-Q2_K-imatrix.gguf --ssd-streaming --ctx 32768",
+          "launch": "./download_model.sh ds41f-q2 && ./ds4-server -m gguf/DeepSeek-V4.1-Flash-1214-IQ2_XXS-Q2_K-imatrix.gguf --ssd-streaming --ctx 32768",
           "requires": {"disk_gb": 365.71, "memory_gb": 256, "ssd": {"ram_gb": 128}, "unified_memory": true}
         }
       ]
@@ -138,7 +138,8 @@
       "base": "Qwen/Qwen3.8-Flash-Next",
       "platforms": [
         {"os": ["darwin"], "accel": "metal"},
-        {"os": ["linux"], "accel": "cuda", "note": "one GPU, DGX Spark included"}
+        {"os": ["linux"], "accel": "cuda", "note": "one GPU, DGX Spark included"},
+        {"os": ["linux"], "accel": "rocm", "note": "Strix Halo with 128 GB"}
       ],
       "note": "The 95 GiB n-gram table stays on disk. Reading experts from the SSD works on Metal only, and was run on a 32 GB M1 Max.",
       "packs": [
@@ -161,5 +162,5 @@
       ]
     }
   ],
-  "note": "antirez's C engine for a few large MoE models from its own GGUFs, built for machines whose GPU shares the RAM: Macs, DGX Spark and Strix Halo. The memory figures are the Mac memory sizes the docs give. Beta, with no releases yet."
+  "note": "antirez's C engine for a few large MoE models from its own GGUFs, built for machines whose GPU shares the RAM: Macs, DGX Spark and Strix Halo. The memory figures are the Mac memory sizes the docs give. It also runs Qwen4-35B-A3B and Mistral 5 Nano and Flash, which have no packs here yet. Beta, with no releases yet."
 }

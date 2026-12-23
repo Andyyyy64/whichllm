@@ -6,12 +6,14 @@
   "evidence": "documented",
   "upstream": {
     "github": "Niko1221/Strata",
-    "version": "0.2.28",
-    "released_at": "2026-12-05",
+    "version": "0.2.38",
+    "released_at": "2026-12-22",
     "status": "active"
   },
-  "checked_at": "2026-12-07",
+  "checked_at": "2026-12-22",
   "sources": [
+    "https://github.com/Niko1221/Strata/blob/main/README.md",
+    "https://github.com/Niko1221/Strata/blob/main/terminal/setup.py",
     "https://github.com/Niko1221/Strata/blob/main/docs/MODELS.md",
     "https://github.com/Niko1221/Strata/blob/main/docs/INSTALL.md",
     "https://github.com/Niko1221/Strata/blob/main/docs/DETAILS.md",
@@ -174,7 +176,7 @@
         {
           "id": "nvfp4",
           "name": "NVFP4 (Strata's version)",
-          "repo": null,
+          "repo": "Maximilian228/Qwen3.8-Flash-Next-NVFP4-GPTQ-Strata",
           "quant": "NVFP4",
           "launch": "strata launch --family nvfp4 --model NVFP4",
           "requires": {"disk_gb": 128, "vram_gb": 12, "ram_gb": 80, "nvme": true},
@@ -222,5 +224,5 @@
       ]
     }
   ],
-  "note": "Runs a short list of large MoE models from its own packs and keeps their experts in RAM. Packs from ISTA-DASLab, Unsloth and agentionai are ordinary GGUFs, so llama.cpp loads most of them too, but needs more memory. Since 0.2.11 it also runs seven of Unsloth's re-uploaded Qwen3.8-Flash-Next files, UD-IQ1_M to UD-IQ4_XS-v31, whose memory needs its docs do not give yet."
+  "note": "Runs a short list of large MoE models from its own packs and keeps their experts in RAM. Packs from ISTA-DASLab, Unsloth and agentionai are ordinary GGUFs, so llama.cpp loads most of them too, but needs more memory. Since 0.2.11 it also runs seven of Unsloth's re-uploaded Qwen3.8-Flash-Next files, UD-IQ1_M to UD-IQ4_XS-v31. Its setup asks 48 GB of RAM for each of them and reads the experts that do not fit from the SSD, but says how much holds them all only for UD-IQ1_M, about 50 GB. It also runs Qwen4-35B-A3B, NemoChonk Nano, Muse-Glimmer 1.5, Ling 3.2 Air, Hy4-Flash, Inkling-2-Mini, Ornith 1.5 and Swift 1.5, which have no packs here yet."
 }
