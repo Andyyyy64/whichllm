@@ -1,5 +1,7 @@
 """Tests for compatibility checking."""
 
+import pytest
+
 from whichllm.constants import _GiB
 from whichllm.engine.compatibility import check_compatibility
 from whichllm.engine.multi_gpu import PER_DEVICE_RUNTIME_BUFFER_BYTES
@@ -243,6 +245,93 @@ def test_shared_memory_igpu_is_not_summed_with_dedicated_gpu():
     assert any("offloaded to CPU RAM" in w for w in result.warnings)
 
 
+def test_shared_memory_2gb_igpu_with_auto_headroom_does_not_hijack_dedicated_gpu():
+    from whichllm.commands.ranking import apply_default_budgets
+
+    model = _make_model(32_000_000_000)
+    variant = _make_variant(19 * _GiB)
+    hw = HardwareInfo(
+        gpus=[
+            GPUInfo(
+                name="NVIDIA GeForce RTX 4060 Laptop GPU",
+                vendor="nvidia",
+                vram_bytes=8 * _GiB,
+                memory_bandwidth_gbps=256.0,
+            ),
+            GPUInfo(
+                name="AMD Radeon 780M",
+                vendor="amd",
+                vram_bytes=2 * _GiB,
+                memory_bandwidth_gbps=90.0,
+                shared_memory=True,
+            ),
+        ],
+        cpu_name="AMD Ryzen 7",
+        cpu_cores=8,
+        ram_bytes=32 * _GiB,
+        disk_free_bytes=100 * _GiB,
+        os="windows",
+    )
+    apply_default_budgets(hw)
+
+    result = check_compatibility(model, variant, hw)
+
+    assert result.can_run is True
+    assert result.fit_type == "partial_offload"
+    assert result.vram_available_bytes == hw.gpus[0].usable_vram_bytes
+    assert result.vram_available_bytes < 8 * _GiB
+
+
+def test_shared_memory_igpu_headroom_does_not_promote_to_usable_ram():
+    from whichllm.commands.ranking import apply_default_budgets
+
+    model = _make_model(7_000_000_000)
+    variant = _make_variant(4 * _GiB)
+    hw_2gb = HardwareInfo(
+        gpus=[
+            GPUInfo(
+                name="AMD Radeon 780M",
+                vendor="amd",
+                vram_bytes=2 * _GiB,
+                memory_bandwidth_gbps=90.0,
+                shared_memory=True,
+            )
+        ],
+        cpu_name="AMD Ryzen 7",
+        cpu_cores=8,
+        ram_bytes=32 * _GiB,
+        disk_free_bytes=100 * _GiB,
+        os="linux",
+    )
+    apply_default_budgets(hw_2gb)
+
+    res_2gb = check_compatibility(model, variant, hw_2gb)
+    assert res_2gb.vram_available_bytes == int(1.5 * _GiB)
+    assert res_2gb.fit_type != "full_gpu"
+
+    hw_4gb = HardwareInfo(
+        gpus=[
+            GPUInfo(
+                name="AMD Radeon 780M",
+                vendor="amd",
+                vram_bytes=4 * _GiB,
+                usable_vram_bytes=int(1.5 * _GiB),
+                memory_bandwidth_gbps=90.0,
+                shared_memory=True,
+            )
+        ],
+        cpu_name="AMD Ryzen 7",
+        cpu_cores=8,
+        ram_bytes=32 * _GiB,
+        disk_free_bytes=100 * _GiB,
+        os="linux",
+    )
+
+    res_4gb = check_compatibility(model, variant, hw_4gb)
+    assert res_4gb.vram_available_bytes == int(1.5 * _GiB)
+    assert res_4gb.fit_type != "full_gpu"
+
+
 def test_homogeneous_multi_gpu_uses_conservative_fit_budget():
     model = _make_model(1_000_000_000)
     variant = _make_variant(int(46 * _GiB))
@@ -327,6 +416,59 @@ def test_split_speed_follows_each_cards_bandwidth():
     # everything on the 4090, times the 5% sync allowance.
     assert result.uses_multi_gpu is True
     assert 0.55 < result.multi_gpu_speed_factor < 0.65
+
+
+def _two_cards(first: tuple[str, int, float], second: tuple[str, int, float]):
+    return HardwareInfo(
+        gpus=[
+            GPUInfo(
+                name=name,
+                vendor="nvidia",
+                vram_bytes=vram_gb * _GiB,
+                compute_capability=(8, 6),
+                memory_bandwidth_gbps=bandwidth,
+            )
+            for name, vram_gb, bandwidth in (first, second)
+        ],
+        cpu_name="Test CPU",
+        cpu_cores=16,
+        ram_bytes=64 * _GiB,
+        disk_free_bytes=200 * _GiB,
+        os="linux",
+    )
+
+
+def test_split_speed_is_relative_to_the_largest_card_not_the_fastest():
+    """The ranking estimates the speed on the card with the most memory and
+    multiplies by this factor. Next to a faster, smaller card the split reads
+    faster than the large card alone, so the factor is above 1."""
+    hw = _two_cards(
+        ("NVIDIA GeForce RTX 4060 Ti", 16, 288.0),
+        ("NVIDIA GeForce RTX 3080", 10, 760.0),
+    )
+
+    result = check_compatibility(_make_model(), _make_variant(20 * _GiB), hw)
+
+    assert result.uses_multi_gpu is True
+    # 16/26 of the layers at 288 GB/s and 10/26 at 760 GB/s read like one
+    # card at 378 GB/s: 1.31x the RTX 4060 Ti, times the 5% sync allowance.
+    assert result.multi_gpu_speed_factor == pytest.approx(1.248, abs=0.005)
+
+
+def test_split_speed_does_not_depend_on_the_order_of_the_cards():
+    rtx_3090 = ("NVIDIA GeForce RTX 3090", 24, 936.0)
+    rtx_4090 = ("NVIDIA GeForce RTX 4090", 24, 1008.0)
+    model, variant = _make_model(), _make_variant(40 * _GiB)
+
+    slow_first = check_compatibility(model, variant, _two_cards(rtx_3090, rtx_4090))
+    fast_first = check_compatibility(model, variant, _two_cards(rtx_4090, rtx_3090))
+
+    # With equal memory the first card listed is the one the speed is
+    # estimated on; the split's own read rate is the same either way.
+    assert slow_first.uses_multi_gpu and fast_first.uses_multi_gpu
+    assert slow_first.multi_gpu_speed_factor * 936.0 == pytest.approx(
+        fast_first.multi_gpu_speed_factor * 1008.0
+    )
 
 
 def test_heterogeneous_multi_gpu_warns_about_split_assumptions():

@@ -105,6 +105,8 @@ def hardware_json(hardware: HardwareInfo) -> dict:
         "ram_bandwidth_source": hardware.ram_bandwidth_source,
         "ram_bandwidth_measured_gbps": hardware.ram_bandwidth_measured_gbps,
         "disk_free_bytes": hardware.disk_free_bytes,
+        "disk_path": hardware.disk_path,
+        "disk_ignored": hardware.disk_ignored,
         "budget_notes": hardware.budget_notes,
         "os": hardware.os,
     }

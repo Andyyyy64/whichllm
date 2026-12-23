@@ -104,6 +104,28 @@ def test_no_gpu_server_runs_on_native_windows_or_an_old_gpu():
     assert engines_for(row, _hardware(capability=(6, 1)), load_cards()) == []
 
 
+def test_sglang_serves_mxfp4_only_on_hopper_and_newer():
+    # Older cards unpack the experts to BF16, and Marlin refuses them.
+    row = _row(_model("openai/gpt-oss-20b-MXFP4", 20))
+
+    def engines(capability, repo_row=row):
+        hardware = _hardware(24, capability=capability)
+        return {card.id for card in engines_for(repo_row, hardware, load_cards())}
+
+    assert engines((8, 6)) == engines((8, 9)) == {"vllm"}
+    assert engines((9, 0)) == engines((12, 0)) == {"sglang", "vllm"}
+    awq = _row(_model("Qwen/Qwen3-8B-AWQ"))
+    assert engines((8, 6), awq) == {"sglang", "vllm"}
+
+
+def test_mxfp4_gets_no_paged_experts_before_hopper():
+    model = _moe("org/Moe-20B-MXFP4", 21, 3.6, _GPT_OSS)
+    assert _ranked([model], _hardware(8, capability=(9, 0)))[0].engine == "sglang"
+    assert _ranked([model], _hardware(8, capability=(8, 9))) == []
+    awq = _moe("Qwen/Qwen3-30B-A3B-GPTQ-Int4")
+    assert _ranked([awq], _hardware(16, capability=(8, 9)))[0].engine == "sglang"
+
+
 def test_mlx_weights_and_gguf_rows_get_no_gpu_server():
     mlx = _row(_model("mlx-community/Qwen3-8B-4bit", tags=("mlx",)))
     assert engines_for(mlx, _hardware(), load_cards()) == []
@@ -130,7 +152,7 @@ def test_the_run_line_serves_the_repo_and_names_the_other_server():
     assert build_recipe(row, 8192) is None
     recipe = build_server_recipe(row)
     assert recipe.command == "vllm serve Qwen/Qwen3-8B-AWQ --max-model-len auto"
-    assert recipe.others == (("sglang", "sglang serve Qwen/Qwen3-8B-AWQ"),)
+    assert recipe.others == (("sglang", "sglang serve --model-path Qwen/Qwen3-8B-AWQ"),)
 
     as_json = _recipe_json(row, 8192)
     assert as_json["engine"] == "vllm"
@@ -201,6 +223,15 @@ def test_every_gpu_server_card_names_formats_it_reads(tmp_path):
     with pytest.raises(CardError, match="formats are some"):
         parse_card(raw, Path("demo.json"))
     raw["paged_experts"]["formats"] = ["AWQ"]
+    raw["format_min_compute_capability"] = {"FP8": "9.0"}
+    with pytest.raises(CardError, match="some of the card's safetensors"):
+        parse_card(raw, Path("demo.json"))
+    raw["format_min_compute_capability"] = {"AWQ": "new"}
+    with pytest.raises(CardError, match="major.minor"):
+        parse_card(raw, Path("demo.json"))
+    raw["format_min_compute_capability"] = {"AWQ": "9.0"}
+    card = parse_card(raw, Path("demo.json"))
+    assert card.format_min_compute_capability == (("AWQ", (9, 0)),)
     assert (
         parse_card(raw, Path("demo.json")).paged_experts.flags == "--paged {resident}"
     )
@@ -269,7 +300,10 @@ def test_a_model_past_one_gpu_is_split_evenly_over_four():
         "--tensor-parallel-size 4"
     )
     assert recipe.others == (
-        ("sglang", "sglang serve org/Llama-3.3-70B-Instruct-AWQ --tp-size 4"),
+        (
+            "sglang",
+            "sglang serve --model-path org/Llama-3.3-70B-Instruct-AWQ --tp-size 4",
+        ),
     )
     assert recipe.notes == (
         "Splits the weights evenly over 4 GPUs with tensor parallelism.",
@@ -302,7 +336,7 @@ def test_an_moe_past_vram_runs_with_paged_experts_on_one_gpu():
 
     recipe = build_server_recipe(row)
     assert recipe.command == (
-        "sglang serve Qwen/Qwen3-30B-A3B-GPTQ-Int4 --enable-paged-experts "
+        "sglang serve --model-path Qwen/Qwen3-30B-A3B-GPTQ-Int4 --enable-paged-experts "
         f"--paged-experts-num-resident {row.paged_experts_resident} "
         "--mem-fraction-static 0.88"
     )

@@ -8,7 +8,7 @@ from pathlib import Path
 from whichllm.engine.quantization import effective_quant_type
 from whichllm.engine.types import CompatibilityResult
 from whichllm.engine.lookup import lazy_lookup_params
-from whichllm.engines.availability import availability
+from whichllm.engines.availability import availability, runs_format
 from whichllm.engines.cards import EVIDENCE, EngineCard
 from whichllm.engines.detect import Installed
 from whichllm.hardware.types import HardwareInfo
@@ -88,6 +88,8 @@ def engines_for(
     on_gpu = "cpu" not in needed
 
     def reads(card: EngineCard) -> bool:
+        if weights is not None and not runs_format(card, weights, hardware):
+            return False
         if paged:
             return card.paged_experts is not None and (
                 weights in card.paged_experts.formats

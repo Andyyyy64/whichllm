@@ -83,7 +83,8 @@ def _summary(payload: dict, previous: dict | None) -> list[str]:
             f"{stats.get('checkpoint_repos', 0)} quantized checkpoints "
             f"(reused {detail.get('reused', 0)}, fetched "
             f"{detail.get('fetched', 0)}, failed {detail.get('failed', 0)}, left "
-            f"for a later build {detail.get('pending', 0)})"
+            f"for a later build {detail.get('pending', 0)}, dropped as too small "
+            f"{detail.get('dropped', 0)})"
         )
     for source in payload.get("sources", []):
         lines.append(

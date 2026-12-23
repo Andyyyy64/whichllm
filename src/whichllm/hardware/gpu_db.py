@@ -45,11 +45,36 @@ _MOBILE_WORD_RE = re.compile(r"\bmobile\b", re.IGNORECASE)
 # Driver names write VRAM bins without a space ("RTX A2000 12GB"); dbgpu
 # writes "RTX A2000 12 GB" (#98).
 _VRAM_NOSPACE_RE = re.compile(r"\b(\d+)GB\b", re.IGNORECASE)
+# Data center drivers join the form factor and the memory with hyphens
+# ("A800-SXM4-80GB") or put the memory first ("A800 80GB PCIe").
+_FORM_FACTOR_HYPHEN_RE = re.compile(r"-(?=(?:pcie|sxm\d*|\d+\s?gb)\b)", re.IGNORECASE)
+_ACTIVE_COOLING_RE = re.compile(r"(?<=GB) active\b", re.IGNORECASE)
+_MEMORY_BEFORE_FORM_RE = re.compile(r"\b(\d+ GB) (Mobile|PCIe)$", re.IGNORECASE)
+_WORKSTATION_EDITION_RE = re.compile(r"\s+workstation edition\b", re.IGNORECASE)
+_NAMED_EDITION_RE = re.compile(r"\b(server|sff) edition\b", re.IGNORECASE)
 _BRACKET_RE = re.compile(r"\[(.+)]")
 # A dbgpu name may extend a matched query with a VRAM-size bin only
 # ("RTX 4060 Ti 16 GB"). A variant word (Mobile, Ti, D, ...) is never benign.
 _VRAM_SUFFIX_RE = re.compile(r"^\s+\d+\s*gb\b", re.IGNORECASE)
 _VRAM_GB_RE = re.compile(r"(\d+)\s*gb", re.IGNORECASE)
+_CLOCK_VARIANT_QUALIFIER_RE = re.compile(
+    r"^\s+(?:ti|super|xt|xtx|gre|mobile|laptop|max-?q)\b",
+    re.IGNORECASE,
+)
+
+
+def _compile_token_pattern(key: str) -> re.Pattern[str]:
+    """Match ``key`` case-insensitively on alphanumeric token boundaries.
+
+    Prevents short keys like ``"A100"``, ``"P100"``, ``"T4"``, or ``"M4"``
+    from matching inside unrelated model names (``"RTX A1000"``,
+    ``"Quadro P1000"``, ``"T400"``, ``"Tesla M40"``, ``"A800 SXM4"``,
+    ``"RX 6800M"``).
+    """
+    return re.compile(
+        rf"(?<![A-Za-z0-9]){re.escape(key)}(?![A-Za-z0-9])",
+        re.IGNORECASE,
+    )
 
 
 def _normalize_detected_name(name: str) -> str:
@@ -58,34 +83,47 @@ def _normalize_detected_name(name: str) -> str:
     text = _VENDOR_WORD_RE.sub("", text)
     text = _LAPTOP_GPU_RE.sub("Mobile", text)
     text = _TRAILING_GRAPHICS_RE.sub("", text)
+    text = _WORKSTATION_EDITION_RE.sub("", text)
+    text = _NAMED_EDITION_RE.sub(r"\1", text)
+    text = _FORM_FACTOR_HYPHEN_RE.sub(" ", text)
     text = _VRAM_NOSPACE_RE.sub(r"\1 GB", text)
+    text = _ACTIVE_COOLING_RE.sub(" PCIe", text)
     # Canonicalize the Mobile marker to a trailing position. dbgpu names the
     # workstation Ada laptops "RTX 2000 Mobile Ada Generation" (marker in the
     # middle) while drivers emit "RTX 2000 Ada Generation Laptop GPU" (marker
     # last). Moving it to the end on both sides makes the two orderings match.
     if _MOBILE_WORD_RE.search(text):
         text = f"{_MOBILE_WORD_RE.sub('', text)} Mobile"
-    return _WHITESPACE_RE.sub(" ", text).strip()
+    text = _WHITESPACE_RE.sub(" ", text).strip()
+    return _MEMORY_BEFORE_FORM_RE.sub(r"\2 \1", text)
 
 
 _SORTED_BW_KEYS = sorted(GPU_BANDWIDTH, key=len, reverse=True)
+_SORTED_BW_PATTERNS: list[tuple[str, re.Pattern[str], float]] = [
+    (key, _compile_token_pattern(key), GPU_BANDWIDTH[key]) for key in _SORTED_BW_KEYS
+]
+_SORTED_CLOCK_VARIANT_PATTERNS: list[
+    tuple[str, re.Pattern[str], list[tuple[float, float]]]
+] = [
+    (key, _compile_token_pattern(key), GPU_MEMORY_CLOCK_VARIANTS[key])
+    for key in sorted(GPU_MEMORY_CLOCK_VARIANTS, key=len, reverse=True)
+]
 
 
 def _substring_bandwidth(name: str) -> float | None:
     """Curated ``GPU_BANDWIDTH`` lookup (longest key first), mobile-aware.
 
-    When the detected name is a laptop/Max-Q card, a desktop key is not allowed
-    to match it via substring, since the two have very different bandwidth.
+    Keys match on alphanumeric token boundaries so short keys do not swallow
+    unrelated cards, and a desktop key never claims a laptop/Max-Q card.
     """
     if not name:
         return None
-    name_upper = name.upper()
     name_is_mobile = bool(_MOBILE_MARKER_RE.search(name))
-    for key in _SORTED_BW_KEYS:
-        if key.upper() in name_upper:
+    for key, pattern, bandwidth in _SORTED_BW_PATTERNS:
+        if pattern.search(name):
             if name_is_mobile and not _MOBILE_MARKER_RE.search(key):
                 continue
-            return GPU_BANDWIDTH[key]
+            return bandwidth
     return None
 
 
@@ -143,45 +181,78 @@ def _dbgpu_index() -> tuple[object | None, dict[str, str] | None]:
     return db, index
 
 
-def _dbgpu_bandwidth(name: str, vram_bytes: int | None) -> float | None:
-    """Strict dbgpu bandwidth lookup. Never fuzzy-matches a variant away."""
+def _dbgpu_names(query: str, index: dict[str, str]) -> list[str]:
+    """The cards ``query`` names: one, or its VRAM bins when it gives none."""
+    if query in index:
+        return [index[query]]
+    return [
+        original
+        for normalized, original in index.items()
+        if normalized.startswith(query + " ")
+        and _VRAM_SUFFIX_RE.match(normalized[len(query) :])
+    ]
+
+
+def _dbgpu_specs(name: str, vram_bytes: int | None) -> list[object]:
+    """Strict dbgpu lookup. Never fuzzy-matches a variant away."""
     db, index = _dbgpu_index()
     if db is None or index is None:
-        return None
+        return []
     query = _normalize_detected_name(name).lower()
     if not query:
-        return None
+        return []
 
-    if query in index:
-        candidates = [index[query]]
+    # Drivers dropped the Tesla brand ("NVIDIA T4G") and leave out PCIe when a
+    # card comes in no other form ("NVIDIA A40"); dbgpu spells out both. It also
+    # calls the 6 GB RTX 3050 laptop part a refresh, which no driver does.
+    for spelling in (
+        query,
+        f"tesla {query}",
+        f"{query} pcie",
+        query.replace(" mobile ", " refresh mobile "),
+    ):
+        candidates = _dbgpu_names(spelling, index)
+        if candidates:
+            break
     else:
-        candidates = [
-            original
-            for normalized, original in index.items()
-            if normalized.startswith(query + " ")
-            and _VRAM_SUFFIX_RE.match(normalized[len(query) :])
-        ]
-        if not candidates:
-            return None
-        if vram_bytes and len(candidates) > 1:
-            target_gb = round(vram_bytes / _GiB)
-            same_vram = [c for c in candidates if _vram_gb(c) == target_gb]
-            if same_vram:
-                candidates = same_vram
+        return []
+    if vram_bytes and len(candidates) > 1:
+        target_gb = round(vram_bytes / _GiB)
+        same_vram = [c for c in candidates if _vram_gb(c) == target_gb]
+        if same_vram:
+            candidates = same_vram
 
+    specs: list[object] = []
+    for canonical in candidates:
+        try:
+            specs.append(db[canonical])
+        except KeyError:  # pragma: no cover - canonical comes from the index
+            continue
+    return specs
+
+
+def _dbgpu_bandwidth(name: str, vram_bytes: int | None) -> float | None:
     # If several VRAM bins remain (VRAM unknown or no bin matched it), take the
     # lowest bandwidth among them: an ambiguous match must never over-promise
     # speed. Bins of the same card usually share one value anyway.
-    bandwidths: list[float] = []
-    for canonical in candidates:
-        try:
-            spec = db[canonical]
-        except KeyError:  # pragma: no cover - canonical comes from the index
-            continue
-        bandwidth = getattr(spec, "memory_bandwidth_gb_s", None)
-        if bandwidth:
-            bandwidths.append(float(bandwidth))
+    bandwidths = [
+        float(bandwidth)
+        for spec in _dbgpu_specs(name, vram_bytes)
+        if (bandwidth := getattr(spec, "memory_bandwidth_gb_s", None))
+    ]
     return min(bandwidths) if bandwidths else None
+
+
+def dbgpu_compute_capability(
+    name: str, vram_bytes: int | None = None
+) -> tuple[int, int] | None:
+    """CUDA compute capability of a detected NVIDIA card, or None if unknown."""
+    capabilities = [
+        (int(major), int(getattr(spec, "cuda_minor_version", None) or 0))
+        for spec in _dbgpu_specs(name, vram_bytes)
+        if (major := getattr(spec, "cuda_major_version", None))
+    ]
+    return min(capabilities) if capabilities else None
 
 
 def _memory_clock_variant_bandwidth(
@@ -196,12 +267,18 @@ def _memory_clock_variant_bandwidth(
     """
     if not name or not mem_clock_mhz or mem_clock_mhz <= 0:
         return None
-    name_upper = name.upper()
-    for key in sorted(GPU_MEMORY_CLOCK_VARIANTS, key=len, reverse=True):
-        if key.upper() in name_upper:
-            for min_clock, bandwidth in GPU_MEMORY_CLOCK_VARIANTS[key]:
-                if mem_clock_mhz >= min_clock:
-                    return bandwidth
+    name_is_mobile = bool(_MOBILE_MARKER_RE.search(name))
+    for key, pattern, thresholds in _SORTED_CLOCK_VARIANT_PATTERNS:
+        match = pattern.search(name)
+        if not match:
+            continue
+        if name_is_mobile and not _MOBILE_MARKER_RE.search(key):
+            continue
+        if _CLOCK_VARIANT_QUALIFIER_RE.match(name[match.end() :]):
+            continue
+        for min_clock, bandwidth in thresholds:
+            if mem_clock_mhz >= min_clock:
+                return bandwidth
     return None
 
 

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import math
+import os
 import re
 
 import typer
+from rich.markup import escape
 
 from whichllm.cli_shared import console
 
@@ -50,6 +52,32 @@ def _validate_gpu_flags(
     if gpu_index is not None and vram is None and bandwidth is None:
         console.print("[red]Error:[/] --gpu-index requires --vram or --bandwidth.")
         raise typer.Exit(code=1)
+
+
+def _validate_disk_flags(ignore_disk: bool, disk_path: str | None) -> str | None:
+    """Resolve the disk flags, and refuse a path whose free space cannot be read.
+
+    The disk fit checks treat a zero disk_free_bytes as "no disk limit",
+    so an unreadable --disk-path would quietly switch the filter off
+    instead of sizing a different drive. Fail loudly here instead.
+    """
+    if disk_path is not None and not disk_path.strip():
+        console.print("[red]Error:[/] --disk-path needs a path, not an empty value.")
+        raise typer.Exit(code=1)
+    if disk_path is None:
+        return None
+    if ignore_disk:
+        console.print(
+            "[red]Error:[/] --ignore-disk and --disk-path are mutually exclusive."
+        )
+        raise typer.Exit(code=1)
+    path = os.path.expanduser(disk_path)
+    if not os.path.exists(path):
+        console.print(
+            "[red]Error:[/] " + escape(f"--disk-path '{disk_path}' does not exist.")
+        )
+        raise typer.Exit(code=1)
+    return path
 
 
 # --quant matches one label exactly. A pattern ("Q5*") or a bare family ("Q5")

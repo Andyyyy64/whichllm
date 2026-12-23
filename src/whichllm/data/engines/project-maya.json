@@ -6,21 +6,33 @@
   "evidence": "documented",
   "upstream": {
     "github": "mw00/project-maya",
-    "version": "1.1.57",
-    "released_at": "2026-11-09",
+    "version": "1.2.35",
+    "released_at": "2026-12-21",
     "status": "active",
     "track": "minor"
   },
-  "checked_at": "2026-11-11",
+  "checked_at": "2026-12-22",
   "sources": [
     "https://github.com/mw00/project-maya/blob/main/README.md",
     "https://github.com/mw00/project-maya/blob/main/docs/MODELS.md",
     "https://github.com/mw00/project-maya/blob/main/docs/MEMORY.md",
     "https://github.com/mw00/project-maya/blob/main/docs/GLM53.md",
     "https://github.com/mw00/project-maya/blob/main/docs/SETUP.md",
+    "https://github.com/mw00/project-maya/blob/main/docs/INTEL_ARC.md",
+    "https://github.com/mw00/project-maya/blob/main/docs/METAL.md",
+    "https://github.com/mw00/project-maya/blob/main/docs/LING.md",
+    "https://github.com/mw00/project-maya/blob/main/docs/qwen4moe/FITQ.md",
     "https://huggingface.co/peasantsmith/GLM-5.3-Flash-Maya-GGUF",
     "https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF",
-    "https://huggingface.co/peasantsmith/MiniMax-M3.1-Flash-Maya-GGUF"
+    "https://huggingface.co/peasantsmith/MiniMax-M3.1-Flash-Maya-GGUF",
+    "https://huggingface.co/peasantsmith/GLM-5.3-Maya-GGUF",
+    "https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1214-Maya-GGUF",
+    "https://huggingface.co/peasantsmith/Hy4-Flash-Maya-GGUF",
+    "https://huggingface.co/peasantsmith/Ling-3.2-air-Maya-GGUF",
+    "https://huggingface.co/peasantsmith/NemoChonk-Nano-95B-A7B-Preview-Maya-GGUF",
+    "https://huggingface.co/peasantsmith/Inkling-2-Mini-Maya-GGUF",
+    "https://huggingface.co/peasantsmith/Inkling-2-Small-GGUF",
+    "https://huggingface.co/peasantsmith/Qwen4-35B-A3B-FITQ"
   ],
   "platforms": [
     {
@@ -38,7 +50,12 @@
     {
       "os": ["linux", "windows"],
       "accel": "rocm",
-      "note": "RX 7900, Radeon AI PRO R9700 and RX 9070, Strix Halo and Gorgon Halo"
+      "note": "RX 7900, Radeon AI PRO R9700 and RX 9070, Strix Halo and Gorgon Halo; RX 9060 XT, 6700 XT, 6800 and 6900 are not validated yet"
+    },
+    {
+      "os": ["linux", "windows"],
+      "accel": "sycl",
+      "note": "preview, on a discrete Arc A or B series card with 8 GB or more; Inkling 2 Mini, Qwen4-35B-A3B and Mistral 5 Nano, and a few packs of other models as an experiment"
     },
     {
       "os": ["darwin"],
@@ -91,7 +108,14 @@
           "repo": "peasantsmith/GLM-5.3-Flash-Maya-GGUF",
           "quant": "IQ1_S",
           "launch": "./setup.sh --model glm-maya-xs",
-          "requires": {"disk_gb": 74.5, "memory_gb": 88, "ssd": {"ram_gb": 32}, "nvme": true}
+          "requires": {"disk_gb": 74.5, "memory_gb": 88, "ssd": {"ram_gb": 32}, "nvme": true},
+          "platforms": [
+            {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
+            {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
+            {"os": ["linux", "windows"], "accel": "rocm"},
+            {"os": ["linux", "windows"], "accel": "sycl", "note": "experimental"},
+            {"os": ["darwin"], "accel": "metal", "note": "experimental, not yet run with the real model"}
+          ]
         },
         {
           "id": "glm-maya-m",
@@ -123,12 +147,72 @@
       "note": "The 744B model on GLM-5.3-Flash's engine, since 1.1.57. Text only.",
       "packs": [
         {
+          "id": "glm-5.3-maya-xs",
+          "name": "Maya-XS",
+          "repo": "peasantsmith/GLM-5.3-Maya-GGUF",
+          "quant": "IQ1_S",
+          "launch": "./maya.sh --setup --model glm-5.3-maya-xs",
+          "requires": {"disk_gb": 170.0, "memory_gb": 192, "ssd": {"ram_gb": 32}, "nvme": true}
+        },
+        {
           "id": "GLM-5.3-UD-IQ2_M",
           "name": "Unsloth UD-IQ2_M",
           "repo": "unsloth/GLM-5.3-GGUF",
           "quant": "IQ2_M",
           "launch": "./maya.sh --setup --model GLM-5.3-UD-IQ2_M",
           "requires": {"disk_gb": 238.6, "memory_gb": 256, "ssd": {"ram_gb": 32}, "nvme": true}
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4.1-flash-1214",
+      "name": "DeepSeek-V4.1-Flash-1214",
+      "base": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "platforms": [
+        {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["linux", "windows"], "accel": "rocm"}
+      ],
+      "note": "Sizes include the Engram tables, which stay on the SSD and do not count toward memory.",
+      "packs": [
+        {
+          "id": "deepseek-1214-maya-xs",
+          "name": "Maya-XS",
+          "repo": "peasantsmith/DeepSeek-V4.1-Flash-1214-Maya-GGUF",
+          "quant": "IQ1_S",
+          "launch": "./setup.sh --model deepseek-1214-maya-xs",
+          "docs_speed": {"tok_per_sec": 32.0, "hardware": "RTX 5070 12 GB, EPYC 7302, 126 GB RAM"},
+          "requires": {"disk_gb": 283, "memory_gb": 128, "ssd": {"ram_gb": 32}, "nvme": true},
+          "platforms": [
+            {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
+            {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
+            {"os": ["linux", "windows"], "accel": "rocm"},
+            {"os": ["linux", "windows"], "accel": "sycl", "note": "experimental"}
+          ]
+        },
+        {
+          "id": "deepseek-1214-maya-s",
+          "name": "Maya-S",
+          "repo": "peasantsmith/DeepSeek-V4.1-Flash-1214-Maya-GGUF",
+          "quant": "IQ2_XXS",
+          "launch": "./setup.sh --model deepseek-1214-maya-s",
+          "docs_speed": {"tok_per_sec": 53.7, "hardware": "RTX 3090 24 GB and RTX 3060 12 GB, 247 GB RAM"},
+          "requires": {"disk_gb": 316, "memory_gb": 192, "ssd": {"ram_gb": 32}, "nvme": true},
+          "platforms": [
+            {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
+            {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
+            {"os": ["linux", "windows"], "accel": "rocm"},
+            {"os": ["linux", "windows"], "accel": "sycl", "note": "experimental"}
+          ]
+        },
+        {
+          "id": "deepseek-1214-maya-m",
+          "name": "Maya-M",
+          "repo": "peasantsmith/DeepSeek-V4.1-Flash-1214-Maya-GGUF",
+          "quant": "IQ2_S",
+          "launch": "./setup.sh --model deepseek-1214-maya-m",
+          "requires": {"disk_gb": 338, "memory_gb": 224, "ssd": {"ram_gb": 32}, "nvme": true},
+          "note": "Its experts mix IQ3_XXS and IQ2_XXS, about 2.5 bits a weight, so it is rated as IQ2_S."
         }
       ]
     },
@@ -170,7 +254,7 @@
         {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
         {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
         {"os": ["linux", "windows"], "accel": "rocm"},
-        {"os": ["darwin"], "accel": "metal", "note": "experimental"}
+        {"os": ["darwin"], "accel": "metal", "note": "experimental, text only; built by hand, the setup does not offer it"}
       ],
       "packs": [
         {
@@ -191,7 +275,220 @@
           "requires": {"disk_gb": 122.5, "memory_gb": 160, "ssd": {"ram_gb": 32}, "nvme": true}
         }
       ]
+    },
+    {
+      "id": "hy4-flash",
+      "name": "Hy4-Flash",
+      "base": "tencent/Hy4-flash",
+      "platforms": [
+        {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["linux"], "accel": "rocm"}
+      ],
+      "note": "Disk includes a 63.4 GB n-gram table that stays on the SSD and is shared by every size. The MTP drafter adds 7.5 GB. AMD on Windows is experimental.",
+      "packs": [
+        {
+          "id": "hy4-flash-maya-xs",
+          "name": "Maya-XS",
+          "repo": "peasantsmith/Hy4-Flash-Maya-GGUF",
+          "quant": "IQ2_XXS",
+          "launch": "./maya.sh --setup --model hy4-flash-maya-xs",
+          "docs_speed": {"tok_per_sec": 88.7, "hardware": "3x Tesla V100 32 GB, 183 GB RAM, with its MTP drafter"},
+          "requires": {"disk_gb": 110, "vram_gb": 8, "memory_gb": 56, "ssd": {"ram_gb": 32}, "nvme": true},
+          "platforms": [
+            {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
+            {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
+            {"os": ["linux"], "accel": "rocm"},
+            {"os": ["linux", "windows"], "accel": "sycl", "note": "experimental"}
+          ]
+        },
+        {
+          "id": "hy4-flash-maya-s",
+          "name": "Maya-S",
+          "repo": "peasantsmith/Hy4-Flash-Maya-GGUF",
+          "quant": "IQ2_S",
+          "launch": "./maya.sh --setup --model hy4-flash-maya-s",
+          "docs_speed": {"tok_per_sec": 57.7, "hardware": "Tesla V100 32 GB, Ryzen 9 7950X, 62 GB RAM, with its DFly2 drafter"},
+          "requires": {"disk_gb": 116, "vram_gb": 12, "memory_gb": 68, "ssd": {"ram_gb": 32}, "nvme": true}
+        },
+        {
+          "id": "hy4-flash-maya-m",
+          "name": "Maya-M",
+          "repo": "peasantsmith/Hy4-Flash-Maya-GGUF",
+          "quant": "IQ3_XXS",
+          "launch": "./maya.sh --setup --model hy4-flash-maya-m",
+          "requires": {"disk_gb": 132, "vram_gb": 12, "memory_gb": 80, "ssd": {"ram_gb": 32}, "nvme": true}
+        },
+        {
+          "id": "hy4-flash-maya-l",
+          "name": "Maya-L",
+          "repo": "peasantsmith/Hy4-Flash-Maya-GGUF",
+          "quant": "IQ4_XS",
+          "launch": "./maya.sh --setup --model hy4-flash-maya-l",
+          "docs_speed": {"tok_per_sec": 23, "hardware": "RTX 4090 24 GB, Ryzen 5 5600X, 128 GB RAM"},
+          "requires": {"disk_gb": 153, "vram_gb": 12, "memory_gb": 104, "ssd": {"ram_gb": 32}, "nvme": true}
+        }
+      ]
+    },
+    {
+      "id": "ling-3.2-air",
+      "name": "Ling-3.2-air",
+      "base": "inclusionAI/Ling-3.2-air",
+      "platforms": [
+        {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["linux"], "accel": "rocm"}
+      ],
+      "note": "Disk includes the 0.9 GB vision file.",
+      "packs": [
+        {
+          "id": "ling-3.2-air-maya-s",
+          "name": "Maya-S",
+          "repo": "peasantsmith/Ling-3.2-air-Maya-GGUF",
+          "quant": "IQ2_XXS",
+          "launch": "./maya.sh --setup --model ling-3.2-air-maya-s",
+          "docs_speed": {"tok_per_sec": 107.8, "hardware": "Tesla V100 32 GB"},
+          "requires": {"disk_gb": 37.8, "vram_gb": 8, "memory_gb": 48, "ssd": {"ram_gb": 32}, "nvme": true}
+        },
+        {
+          "id": "ling-3.2-air-maya-m",
+          "name": "Maya-M",
+          "repo": "peasantsmith/Ling-3.2-air-Maya-GGUF",
+          "quant": "IQ2_S",
+          "launch": "./maya.sh --setup --model ling-3.2-air-maya-m",
+          "docs_speed": {"tok_per_sec": 125.5, "hardware": "2x Tesla V100 32 GB"},
+          "requires": {"disk_gb": 46.8, "vram_gb": 8, "memory_gb": 56, "ssd": {"ram_gb": 32}, "nvme": true}
+        },
+        {
+          "id": "ling-3.2-air-maya-l",
+          "name": "Maya-L",
+          "repo": "peasantsmith/Ling-3.2-air-Maya-GGUF",
+          "quant": "IQ3_S",
+          "launch": "./maya.sh --setup --model ling-3.2-air-maya-l",
+          "docs_speed": {"tok_per_sec": 127.8, "hardware": "3x Tesla V100 32 GB"},
+          "requires": {"disk_gb": 60.1, "vram_gb": 8, "memory_gb": 68, "ssd": {"ram_gb": 32}, "nvme": true}
+        }
+      ]
+    },
+    {
+      "id": "mistral-5-nano",
+      "name": "Mistral 5 Nano",
+      "base": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+      "platforms": [
+        {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["linux", "windows"], "accel": "rocm"},
+        {"os": ["linux", "windows"], "accel": "sycl"}
+      ],
+      "note": "Disk includes the 3.3 GB vision file.",
+      "packs": [
+        {
+          "id": "nemochonk-maya-l",
+          "name": "Maya-L",
+          "repo": "peasantsmith/NemoChonk-Nano-95B-A7B-Preview-Maya-GGUF",
+          "quant": "MXFP4",
+          "launch": "./maya.sh --setup --model nemochonk-maya-l",
+          "docs_speed": {"tok_per_sec": 41.4, "hardware": "Tesla V100 32 GB, 183 GB RAM, no drafter"},
+          "requires": {"disk_gb": 63.3, "memory_gb": 72, "ssd": {"ram_gb": 32}, "nvme": true},
+          "note": "The original released weights."
+        },
+        {
+          "id": "nemochonk-maya-m",
+          "name": "Maya-M",
+          "repo": "peasantsmith/NemoChonk-Nano-95B-A7B-Preview-Maya-GGUF",
+          "quant": "IQ3_S",
+          "launch": "./maya.sh --setup --model nemochonk-maya-m",
+          "docs_speed": {"tok_per_sec": 57.4, "hardware": "Tesla V100 32 GB, 183 GB RAM"},
+          "requires": {"disk_gb": 49.3, "memory_gb": 56, "ssd": {"ram_gb": 32}, "nvme": true}
+        },
+        {
+          "id": "nemochonk-maya-s",
+          "name": "Maya-S",
+          "repo": "peasantsmith/NemoChonk-Nano-95B-A7B-Preview-Maya-GGUF",
+          "quant": "IQ2_M",
+          "launch": "./maya.sh --setup --model nemochonk-maya-s",
+          "docs_speed": {"tok_per_sec": 66.8, "hardware": "Tesla V100 32 GB, 183 GB RAM"},
+          "requires": {"disk_gb": 42.0, "memory_gb": 48, "ssd": {"ram_gb": 32}, "nvme": true}
+        }
+      ]
+    },
+    {
+      "id": "inkling-2-mini",
+      "name": "Inkling 2 Mini",
+      "base": "thinkingmachines/Inkling-2-Mini",
+      "platforms": [
+        {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["linux"], "accel": "rocm"},
+        {"os": ["linux", "windows"], "accel": "sycl"}
+      ],
+      "note": "The experts that do not fit in VRAM stay in RAM and nothing is read from the SSD. AMD cards need 12 GB.",
+      "packs": [
+        {
+          "id": "inkling-2-mini-maya-l",
+          "name": "Maya-L",
+          "repo": "peasantsmith/Inkling-2-Mini-Maya-GGUF",
+          "quant": "NVFP4",
+          "launch": "./maya.sh --setup --model inkling-2-mini",
+          "docs_speed": {"tok_per_sec": 40.1, "hardware": "RTX 5060 Ti 16 GB, Core i7-12700, 128 GB RAM, no drafter"},
+          "requires": {"disk_gb": 18.7, "vram_gb": 8, "memory_gb": 32}
+        }
+      ]
+    },
+    {
+      "id": "inkling-2-small",
+      "name": "Inkling 2 Small",
+      "base": "thinkingmachines/Inkling-2-Small",
+      "platforms": [
+        {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["linux"], "accel": "rocm"}
+      ],
+      "note": "One GPU on Windows, up to 8 on Linux. Nothing is read from the SSD. Disk includes the 3.4 GB drafter and the 0.7 GB vision file.",
+      "packs": [
+        {
+          "id": "inkling-2-small-iq2_xxs-mix",
+          "name": "IQ2_XXS-mix",
+          "repo": "peasantsmith/Inkling-2-Small-GGUF",
+          "quant": "IQ2_XXS",
+          "launch": "./maya.sh --setup --model inkling-2-small-iq2_xxs-mix",
+          "requires": {"disk_gb": 154.1, "vram_gb": 12, "memory_gb": 160}
+        },
+        {
+          "id": "inkling-2-small-iq1_s-mix",
+          "name": "IQ1_S-mix",
+          "repo": "peasantsmith/Inkling-2-Small-GGUF",
+          "quant": "IQ1_S",
+          "launch": "./maya.sh --setup --model inkling-2-small-iq1_s-mix",
+          "docs_speed": {"tok_per_sec": 27.1, "hardware": "Radeon 8065S (Ryzen AI Max+ PRO 495), 192 GB"},
+          "requires": {"disk_gb": 133.8, "vram_gb": 12, "memory_gb": 140}
+        }
+      ]
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "name": "Qwen4-35B-A3B",
+      "base": "Qwen/Qwen4-35B-A3B",
+      "platforms": [
+        {"os": ["linux"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["windows"], "accel": "cuda", "min_compute_capability": "7.0"},
+        {"os": ["linux"], "accel": "rocm"},
+        {"os": ["linux", "windows"], "accel": "sycl"}
+      ],
+      "note": "The n-gram table takes 10.6 GB of RAM. The setup also takes Unsloth's and ISTA-DASLab's GGUFs, and runs on a CPU without a supported GPU.",
+      "packs": [
+        {
+          "id": "qwen4-fitq-4.0bpw",
+          "name": "FITQ 4.0 bpw",
+          "repo": "peasantsmith/Qwen4-35B-A3B-FITQ",
+          "quant": "Q3_K_M",
+          "launch": "./maya.sh --setup --model qwen4-fitq-4.0bpw",
+          "docs_speed": {"tok_per_sec": 139.0, "hardware": "RX 7900 XTX 24 GB, Ryzen 7 5700X, 31 GB RAM, with its MTP drafter"},
+          "requires": {"disk_gb": 30.2, "vram_gb": 8, "ram_gb": 32},
+          "note": "FITQ is Project Maya's own format. Its experts take 3.89 bits a weight, so it is rated as Q3_K_M."
+        }
+      ]
     }
   ],
-  "note": "Runs four large MoE models on engines built for each. memory_gb is the VRAM and RAM together that its docs recommend for keeping the whole model in memory, and every model also runs from 32 GB of RAM, reading the rest from the SSD. The engine pins all but about 6 GB of free RAM while it runs."
+  "note": "Runs large MoE models on engines built for each. memory_gb is the VRAM and RAM together that its docs recommend for keeping the whole model in memory, and where that is a range, its low end. Except for Inkling 2, the models here also run from 32 GB of RAM, reading the rest from the SSD. It also offers EXL3 and Unsloth files of some of them, which have no packs here. It does not run under WSL2, except on Intel Arc. The engine pins all but about 6 GB of free RAM while it runs."
 }

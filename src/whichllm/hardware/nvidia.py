@@ -7,7 +7,12 @@ import re
 import subprocess
 
 from whichllm.constants import NVIDIA_COMPUTE_CAPABILITY, _GiB
-from whichllm.hardware.gpu_db import _static_bandwidth, resolve_detected_bandwidth
+from whichllm.hardware.gpu_db import (
+    _compile_token_pattern,
+    _static_bandwidth,
+    dbgpu_compute_capability,
+    resolve_detected_bandwidth,
+)
 from whichllm.hardware.jetson import (
     detect_jetson_module,
     has_tegra_gpu_driver,
@@ -25,12 +30,28 @@ _NVIDIA_UNIFIED_MEMORY_MARKERS = (
 )
 
 
+_SORTED_CC_PATTERNS: list[tuple[re.Pattern[str], tuple[int, int]]] = [
+    (_compile_token_pattern(key), NVIDIA_COMPUTE_CAPABILITY[key])
+    for key in sorted(NVIDIA_COMPUTE_CAPABILITY, key=len, reverse=True)
+]
+
+
 def _lookup_compute_capability(name: str) -> tuple[int, int] | None:
-    name_upper = name.upper()
-    for key, cc in NVIDIA_COMPUTE_CAPABILITY.items():
-        if key.upper() in name_upper:
+    if not name:
+        return None
+    for pattern, cc in _SORTED_CC_PATTERNS:
+        if pattern.search(name):
             return cc
     return None
+
+
+def _resolve_compute_capability(
+    name: str, vram_bytes: int | None
+) -> tuple[int, int] | None:
+    """The curated table, then dbgpu for the cards the table leaves out."""
+    return _lookup_compute_capability(name) or dbgpu_compute_capability(
+        name, vram_bytes
+    )
 
 
 def _lookup_bandwidth(name: str) -> float | None:
@@ -89,7 +110,7 @@ def _make_nvidia_gpu(
         name=name,
         vendor="nvidia",
         vram_bytes=vram_bytes,
-        compute_capability=_lookup_compute_capability(name),
+        compute_capability=_resolve_compute_capability(name, vram_bytes),
         cuda_version=cuda_version,
         memory_bandwidth_gbps=resolve_detected_bandwidth(
             name, vram_bytes, mem_clock_mhz

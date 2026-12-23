@@ -184,7 +184,15 @@ def display_hardware(hw: HardwareInfo) -> None:
         if detail:
             ram += f" [dim]({detail})[/dim]"
     lines.append(f"[bold blue]RAM:[/] {ram}")
-    lines.append(f"[bold blue]Disk free:[/] {_format_bytes(hw.disk_free_bytes)}")
+    if hw.disk_ignored:
+        disk = "skipped (--ignore-disk)"
+    else:
+        disk = _format_bytes(hw.disk_free_bytes)
+        if hw.disk_path:
+            # Escaped with the closing bracket in place, because Rich doubles
+            # a backslash at the very end of what it escapes.
+            disk += escape(f" (at {hw.disk_path})")
+    lines.append(f"[bold blue]Disk free:[/] {disk}")
     lines.append(f"[bold blue]OS:[/] {hw.os}")
     for note in hw.budget_notes:
         lines.append(f"[dim]{note}[/dim]")

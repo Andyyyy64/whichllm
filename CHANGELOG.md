@@ -6,8 +6,62 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.6.11] - 2026-12-24
+
+### Added
+
+- `--ignore-disk` and `--disk-path` for `whichllm` and `whichllm hardware`.
+  The disk-space fit check only read the home directory's volume, so a model
+  library on another drive was ranked against the wrong free space.
+  `--disk-path` measures the volume holding a given path, `--ignore-disk`
+  skips the check while the RAM and VRAM checks still run, and the hardware
+  panel names the volume it measured. (#339, #340)
+- 59 more packs on the cards of four engines that bring their own models.
+  (#352)
+  - Project Maya gets DeepSeek-V4.1-Flash-1214, Hy4-Flash, Ling-3.2-air,
+    Mistral 5 Nano, Inkling 2 Mini and Small, Qwen4-35B-A3B and a smaller
+    GLM-5.3.
+  - Abyss gets DeepSeek-V4.1-Flash-1214, Hydra-1-Flash, Hy4-Flash,
+    Xing4.1-Preview, MemT-1.0-Flash, Mistral 5 Nano and a 16 GB GPU build of
+    Ornith-1.5-397B.
+  - Strata gets Qwen4-35B-A3B, Ornith-1.5-35B-A3B, Mistral 5 Nano, Hy4-Flash,
+    Ling 3.2 Air, Inkling 2 Mini, Muse-Glimmer 1.5 30B and Swift 1.5.
+  - ds4 gets Mistral 5 Nano and Flash.
+  - Inkling 2 Mini now ranks on 12 and 16 GB GPUs through Strata and Project
+    Maya, and Qwen4-35B-A3B's row names the engines that also run it. Several
+    of the other models are not in the daily index yet, and their packs can
+    only rank once they are.
+
+### Changed
+
+- Twelve engine cards re-read against the releases out by December 22, SGLang
+  1.0.1, vLLM 0.35.0, llama.cpp 1.2.0, Ollama 0.40.25, KoboldCpp 1.127,
+  Lemonade 2026.51.5, llama-modchip 4.2.0, Strata 0.2.38, Project Maya 1.2.35,
+  Abyss 1.3.288, and the current ik_llama.cpp and ds4. (#350)
+  - The SGLang command is now `sglang serve --model-path <repo>`. Since 1.0,
+    `sglang serve <repo>` can run SGLang's own Cookbook command instead. Its
+    install line takes PyTorch's CUDA 13.4 build, the one SGLang is tested on.
+  - ds4's DeepSeek V4.1 Flash pack is the 1214 checkpoint, the one its script
+    downloads now, and its Qwen3.8-Flash-Next packs run on Strix Halo.
+  - Project Maya's GLM-5.3-Flash Maya-XS is listed for Intel Arc, as an
+    experiment.
+  - Abyss's GLM-5.3-Flash speeds are the ones its model cards give now, 47.4
+    and 34.6 tok/s.
+  - llama.cpp's release archives for macOS are for Apple silicon only since
+    v1.2.0, so its card says an Intel Mac needs a source build.
+
 ### Fixed
 
+- A GGUF whose n-gram table is in another repository no longer looks smaller
+  than it is. whichllm took the table out of the memory Yanyun233's 19.6 GB
+  Qwen4 Q4_K_M needs, although the file never had it, and ranked it first on
+  a 16 GB M5 at 9.4 GB. The parameter count on the Hub now decides whether
+  the table is inside, or the file's size when only the name gives a count.
+  (#345)
+- A whole Qwen4 file next to a spare copy of its table, as AtomicChat,
+  dealignai and Xylolabs publish them, leaves the table on disk again. It
+  counted as fully resident, and its llama.cpp command loaded the table
+  twice. (#345)
 - Artificial Analysis scores survive AA's move to index v5.1. v5.1 left
   most releases without an index while AA re-runs them, so since December
   19 whichllm read 15 mapped scores live instead of 48 and fell back to the
@@ -15,9 +69,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   79.3. A release with no v5.1 value now keeps its value from the last v5.0.2
   leaderboard, archived on December 18, and v5.1 values go through a line
   fitted on 19 open releases on both versions. DeepSeek V4.1 Flash 1214 and
-  Nanbeige4.3-3B are mapped too.
+  Nanbeige4.3-3B are mapped too. (#343)
 - An index build is refused when the number of AA scores read live drops by
   more than half, so a fetch that quietly falls back shows up the same day.
+  (#343)
+- A layer split's speed is taken relative to the card the estimate is made
+  on, the one with the most memory. It was taken relative to the fastest
+  card, so when the larger card is the slower one the split was shown far too
+  slow: an RTX 4060 Ti 16 GB next to an RTX 3080 got 0.47x the 4060 Ti's own
+  speed for a split that reads 1.25x as fast. Qwen3.8-27B then ranked at
+  Q3_K_M on the 4060 Ti alone instead of Q5_K_M across both. Two cards with
+  the same memory, such as an RTX 3090 and an RTX 4090, also gave the same
+  split a different speed depending on which one was listed first. (#338)
+- The Context column no longer stops one step short when a model's limit is
+  not a multiple of 1,024. With room for 63,488 of a 64,000-token limit it
+  showed 62,464. (#336)
+- GPU names match the built-in tables on whole words. An A800 SXM4 matched
+  Apple's M4 and read 120 GB/s instead of 2,040, a Quadro P1000 matched the
+  P100 and read 732 instead of 96, and a GTX 1650 SUPER could get the plain
+  1650's bandwidth. Cards the tables leave out now get their CUDA compute
+  capability from the bundled GPU database, as their bandwidth already did.
+  (#341, #346, #356)
+- More cards are recognized by the name their driver gives. An A40, an RTX PRO
+  6000 Blackwell Workstation Edition and the 6 GB RTX 3050 laptop GPU had no
+  bandwidth or compute capability, so their rows had no speed and vLLM and
+  SGLang were never suggested. (#356)
+- Mistral-Large-4-1T-A52B is a 1T model with 52B active. whichllm read the
+  52B as its whole size and ranked it on 24 GB cards. (#356)
+- LoRAs, steering vectors and weights in formats no listed engine reads, such
+  as EXL3, Basalt and kaiPTQ, are left out of the index. Their size came from
+  the name, so a 100 MB LoRA for Qwen4-35B-A3B ranked as the 35B model, and an
+  EXL3 build was first on 6 GB cards. (#356)
+- An MTP head published as "mtp-<model>.gguf" is no longer offered as the
+  model when its real size isn't known yet. (#356)
+- VRAM headroom can no longer give an integrated GPU more memory. One with
+  2 GB of its own fell under the 2 GB cutoff once the headroom was taken out
+  and was handed the system RAM, so a laptop with an 8 GB card showed 20 GB
+  models as running fully on the GPU. (#342)
+- SGLang is no longer suggested for MXFP4 weights, such as gpt-oss, on RTX 40
+  and older cards. Since 1.0 it unpacks the experts to BF16 there, about four
+  times the size whichllm estimated, and the runner that keeps them packed
+  refuses those cards. vLLM is still suggested when the model fits in VRAM.
+  (#351)
+- MXFP4 weights are no longer ranked on RTX 20 and older cards. Both vLLM and
+  SGLang need Ampere or newer for them. (#351)
 
 ## [0.6.10] - 2026-12-07
 

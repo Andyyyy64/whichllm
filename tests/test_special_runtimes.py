@@ -90,6 +90,12 @@ def test_nvfp4_needs_ampere_and_notes_marlin_before_blackwell():
     assert blackwell and not any("Marlin" in w for w in blackwell[0].warnings)
 
 
+def test_mxfp4_needs_ampere():
+    mxfp4 = _model("someone/Model-8B-MXFP4", gguf=False)
+    assert _ranked_ids(mxfp4, (7, 5)) == []
+    assert _ranked_ids(mxfp4, (8, 0))
+
+
 def test_fp8_needs_ampere():
     fp8 = _model("someone/Model-8B-FP8", gguf=False)
     assert _ranked_ids(fp8, (7, 5)) == []

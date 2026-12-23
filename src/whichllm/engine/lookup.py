@@ -9,12 +9,14 @@ disk space but neither VRAM nor RAM, and adds nothing to what a token reads
 from memory.
 
 Uploads ship the table three ways: inside the model's file, as the last part
-of a split file, or as a file of its own that llama.cpp is given with
-``--ple`` next to a file that leaves the table out.
+of a split file, or as a file of its own, in the same repository or another,
+that llama.cpp is given with ``--ple`` next to a file that leaves the table
+out.
 """
 
 from __future__ import annotations
 
+from whichllm.constants import QUANT_BYTES_PER_WEIGHT
 from whichllm.models.gguf import NO_LOOKUP_TABLE_RE
 from whichllm.models.types import GGUFVariant, LookupFile, ModelInfo
 
@@ -64,9 +66,12 @@ def counts_lookup_table(model: ModelInfo) -> bool:
     the model (Qwen4-35B-A3B at 35B, next to a 20.5B table), and so does
     agentionai's Gyro (125.7B of Flash-Next's 176.9B). A size in the name
     settles it: the count sits near that size, or near the size plus the
-    table. Without one, a count just above the routed experts the shape
-    declares is the whole model without its table (routed experts are 90 to
-    97% of Qwen4, Flash-Next and DeepSeek V4.1 without it). Any other count
+    table. A name can count the table as well (POCKET-Darwin-180B is all of
+    Flash-Next's 176.9B), and then what is left without the table is just the
+    model around its routed experts. Without a size, a count just above the
+    routed experts the shape declares is the whole model without its table
+    (routed experts are 90 to 97% of Qwen4, Flash-Next and DeepSeek V4.1
+    without it). Any other count
     includes the table unless taking it out leaves less than a pruned model
     keeps of the experts: FangZhangTNS's 256-of-512-expert Flash-Next counts
     116.5B with the table, Gyro-Coder 65.3B without it.
@@ -75,17 +80,18 @@ def counts_lookup_table(model: ModelInfo) -> bool:
     count = model.parameter_count
     if not params:
         return True
+    from whichllm.engine.moe import routed_expert_params
     from whichllm.models.parameters import _extract_size_hint_from_id
 
+    routed = routed_expert_params(model)
+    if routed and routed <= count - params <= routed / _MIN_ROUTED_SHARE_OF_MODEL:
+        return True
     size = _extract_size_hint_from_id(model.id)
     if size:
         if abs(count - (size + params)) <= (size + params) * _NAME_SIZE_SLACK:
             return True
         if abs(count - size) <= size * _NAME_SIZE_SLACK:
             return False
-    from whichllm.engine.moe import routed_expert_params
-
-    routed = routed_expert_params(model)
     if routed is None:
         return True
     if routed <= count <= routed / _MIN_ROUTED_SHARE_OF_MODEL:
@@ -135,16 +141,44 @@ def _marks_table_free_builds(model: ModelInfo) -> bool:
     return any(NO_LOOKUP_TABLE_RE.search(v.filename) for v in model.gguf_variants)
 
 
+def _metadata_counts_table(model: ModelInfo) -> bool | None:
+    """Whether the repository's own metadata counts the lookup table.
+
+    The Hub totals the tensors of the GGUF, so its count tells whether the
+    file holds the table. None when the count was only read from the name.
+    """
+    from whichllm.models.parameters import _extract_size_hint_from_id
+
+    if model.parameter_count == _extract_size_hint_from_id(model.id):
+        return None
+    return counts_lookup_table(model)
+
+
+def _size_has_table(model: ModelInfo, variant: GGUFVariant) -> bool | None:
+    """Whether ``variant`` is too large for its quant without the table.
+
+    Xylolabs' IQ1_M is 22.9 GB where 35B at IQ1_M is 10.2 GB, and the table
+    adds 11.5 GB at least. None for a guessed size or an unknown quant.
+    """
+    per_weight = QUANT_BYTES_PER_WEIGHT.get(variant.quant_type)
+    if variant.is_estimated or per_weight is None:
+        return None
+    without = table_free_params(model) * per_weight
+    smallest_table = lazy_lookup_params(model) * _MIN_BYTES_PER_PARAM
+    return variant.file_size_bytes > without + smallest_table / 2
+
+
 def lazy_lookup_bytes(
     model: ModelInfo, file_bytes: int, variant: GGUFVariant | None = None
 ) -> int:
     """Bytes of ``file_bytes`` that are lookup tables left on disk.
 
     A file named as one without the table, a split file whose other parts
-    ship elsewhere, a file in a repository that ships the table on its own,
-    and one the table would nearly fill hold none of it and stay resident
-    whole. A split file with a part of the table's size holds the table
-    there.
+    ship elsewhere, and one the table would nearly fill hold none of it and
+    stay resident whole. A split file with a part of the table's size holds
+    the table there. Otherwise the parameter count in the metadata tells, then
+    the file's size for its quant, and failing both a repository that ships
+    the table on its own is taken to leave it out of the model.
     """
     params = lazy_lookup_params(model)
     if not params or file_bytes <= 0:
@@ -155,12 +189,24 @@ def lazy_lookup_bytes(
         table = _table_part(params, variant)
         if table:
             return min(table, file_bytes)
-        # A repository that ships the table as a file of its own publishes
-        # the model without it, unless it marks those builds "noPLE" and
-        # keeps whole ones next to them, as agentionai does. anik-jha's
-        # 13.4 GB REAP50 file next to its ".gguf_file" table read 1.9 GB.
-        if model.lookup_files and not _marks_table_free_builds(model):
-            return 0
+        # The count describes one file of the repository, so it says nothing
+        # about the others where builds without the table are marked "noPLE"
+        # next to whole ones, as in agentionai's.
+        if not _marks_table_free_builds(model):
+            counted = _metadata_counts_table(model)
+            # Yanyun233 keeps the table in another repository: 35.04B
+            # parameters and a 19.6 GB Q4_K_M that read 8.0 GB.
+            if counted is False:
+                return 0
+            # anik-jha's 13.4 GB REAP50 file next to its ".gguf_file" table
+            # has only the name's 35B to go by. AtomicChat's 55.5B counts the
+            # table, so a table file next to it is a spare.
+            if counted is None:
+                held = _size_has_table(model, variant)
+                if held is None:
+                    held = not model.lookup_files
+                if not held:
+                    return 0
     total = table_free_params(model) + params
     per_param = max(file_bytes / total, _MIN_BYTES_PER_PARAM)
     table = int(params * per_param)
@@ -199,7 +245,10 @@ def leaves_lookup_out(model: ModelInfo, variant: GGUFVariant | None) -> bool:
         return False
     if NO_LOOKUP_TABLE_RE.search(variant.filename) or variant.parts_missing:
         return True
-    if not model.lookup_files:
+    counted = _metadata_counts_table(model)
+    if counted is None and not model.lookup_files:
+        return _size_has_table(model, variant) is False
+    if counted and not model.lookup_files:
         return False
     return lazy_lookup_bytes(model, variant.file_size_bytes, variant) == 0
 

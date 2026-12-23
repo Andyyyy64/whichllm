@@ -120,7 +120,8 @@ Common causes:
 - `--evidence strict` filters out all candidates
 - the requested context length is too large
 - available RAM is too low after reserving space for the OS
-- disk free space is too low for the model weights
+- disk free space is too low for the model weights. Only the home directory's
+  volume is checked, so pass `--disk-path` if your models are on another drive
 
 For very small machines, remove optional filters first:
 
