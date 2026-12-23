@@ -62,7 +62,27 @@ def _make_gpu(
         rocm_version=rocm_version,
         memory_bandwidth_gbps=resolve_detected_bandwidth(name, vram_bytes),
         shared_memory=shared_memory,
+        gtt_bytes=gtt_bytes,
     )
+
+
+def apus_yield_to_dedicated_gpus(gpus: list[GPUInfo]) -> None:
+    """Next to a card with VRAM of its own, an APU is the system-RAM iGPU again.
+
+    The GTT makes an APU with a 512 MB carve-out a 16 GB GPU on a 32 GB
+    laptop, more than the RTX 4060 beside it, and the largest pool is the one
+    models are placed and timed on. A model runs on the card, though, so
+    such an APU goes back to no memory of its own, which keeps it out of the
+    fit as it was before its GTT was read. One with a real carve-out stays.
+    """
+    if not any(not gpu.shared_memory and gpu.vram_bytes >= 2 * _GiB for gpu in gpus):
+        return
+    for gpu in gpus:
+        if gpu.vendor != "amd" or not gpu.shared_memory or gpu.gtt_bytes <= 0:
+            continue
+        if gpu.vram_bytes - gpu.gtt_bytes < 2 * _GiB:
+            gpu.vram_bytes = 0
+            gpu.gtt_bytes = 0
 
 
 _AMD_VENDOR_MARKERS = (
@@ -224,11 +244,17 @@ def _detect_amd_gpus_fallback() -> list[GPUInfo]:
         if has_generic:
             lspci_names = _detect_from_lspci()
             if lspci_names and len(lspci_names) == len(sysfs_gpus):
+                # A generic name is no APU's, so its vram_bytes is still the
+                # carve-out alone and the GTT is added here, under its real
+                # name.
                 return [
                     _make_gpu(
-                        lspci_names[i] if gpu.name == "AMD Graphics" else gpu.name,
+                        lspci_names[i],
                         vram_bytes=gpu.vram_bytes,
+                        gtt_bytes=gpu.gtt_bytes,
                     )
+                    if gpu.name == "AMD Graphics"
+                    else gpu
                     for i, gpu in enumerate(sysfs_gpus)
                 ]
         return sysfs_gpus

@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import whichllm.hardware.amd as amd
+import whichllm.hardware.detector as detector
+from whichllm.engine.compatibility import check_compatibility
 from whichllm.hardware.gpu_simulator import create_synthetic_gpu
+from whichllm.hardware.ram_bandwidth import RamBandwidth
+from whichllm.hardware.types import GPUInfo
+from whichllm.models.types import GGUFVariant, ModelInfo
 
 _GiB = 1024**3
 
@@ -29,6 +34,98 @@ def test_discrete_gpu_ignores_gtt(tmp_path):
     (gpu,) = amd._detect_from_sysfs(tmp_path)
     assert not gpu.shared_memory
     assert gpu.vram_bytes == 24 * _GiB
+
+
+def test_apu_named_by_lspci_gets_carve_out_plus_gtt(monkeypatch, tmp_path):
+    """sysfs names only the devices in AMD_PCI_DEVICE_NAMES, so every other
+    APU is "AMD Graphics" there and gets its name from lspci."""
+    _amd_card(tmp_path, "0x150e", 512 * 1024**2, 15 * _GiB)
+    sysfs = amd._detect_from_sysfs
+    monkeypatch.setattr(amd, "_detect_from_sysfs", lambda: sysfs(tmp_path))
+    monkeypatch.setattr(
+        amd, "_detect_from_lspci", lambda: ["Strix [Radeon 880M / 890M] [150e]"]
+    )
+
+    (gpu,) = amd._detect_amd_gpus_fallback()
+
+    assert gpu.name == "Strix [Radeon 880M / 890M] [150e]"
+    assert gpu.shared_memory
+    assert gpu.vram_bytes == 512 * 1024**2 + 15 * _GiB
+
+
+def _detect_with(monkeypatch, nvidia: list[GPUInfo], amd_gpus: list[GPUInfo]):
+    monkeypatch.setattr(detector.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(detector, "detect_nvidia_gpus", lambda: nvidia)
+    monkeypatch.setattr(detector, "detect_amd_gpus", lambda: amd_gpus)
+    monkeypatch.setattr(detector, "detect_intel_gpus", lambda: [])
+    monkeypatch.setattr(detector, "detect_apple_gpu_linux", lambda: [])
+    monkeypatch.setattr(detector, "detect_cpu_name", lambda: "AMD Ryzen 7 8845HS")
+    monkeypatch.setattr(detector, "detect_cpu_cores", lambda: 8)
+    monkeypatch.setattr(detector, "detect_avx_support", lambda: (True, True))
+    monkeypatch.setattr(detector, "detect_ram_bytes", lambda: 32 * _GiB)
+    monkeypatch.setattr(detector, "detect_available_ram_bytes", lambda: 24 * _GiB)
+    monkeypatch.setattr(detector, "detect_disk_free_bytes", lambda: 500 * _GiB)
+    monkeypatch.setattr(
+        detector,
+        "detect_ram_bandwidth",
+        lambda *_: RamBandwidth(gbps=83.2, source="detected"),
+    )
+    monkeypatch.setattr(detector, "_is_wsl", lambda: False)
+    return detector.detect_hardware()
+
+
+def _rtx_4060_laptop() -> GPUInfo:
+    return GPUInfo(
+        name="NVIDIA GeForce RTX 4060 Laptop GPU",
+        vendor="nvidia",
+        vram_bytes=8 * _GiB,
+        compute_capability=(8, 9),
+        memory_bandwidth_gbps=272.0,
+    )
+
+
+def _radeon_780m(carve_out: int = 512 * 1024**2) -> GPUInfo:
+    return amd._make_gpu(
+        "Phoenix1 [Radeon 740M / 760M / 780M Graphics]",
+        vram_bytes=carve_out,
+        gtt_bytes=15 * _GiB,
+    )
+
+
+def test_apu_beside_a_dedicated_card_does_not_take_the_fit_over(monkeypatch):
+    """With its GTT the APU holds more than the laptop's RTX 4060, and the
+    largest pool was the one every model was placed and timed on."""
+    hardware = _detect_with(monkeypatch, [_rtx_4060_laptop()], [_radeon_780m()])
+
+    card, apu = hardware.gpus
+    assert apu.shared_memory and apu.vram_bytes == 0
+    model = ModelInfo(
+        id="org/model-7B",
+        family_id="model",
+        name="model-7B",
+        parameter_count=7 * 10**9,
+    )
+    variant = GGUFVariant(
+        filename="model-7B.Q4_K_M.gguf", quant_type="Q4_K_M", file_size_bytes=4 * _GiB
+    )
+    result = check_compatibility(model, variant, hardware)
+    assert result.fit_type == "full_gpu"
+    assert result.vram_available_bytes == card.vram_bytes
+    assert not any("not pooled" in warning for warning in result.warnings)
+
+
+def test_apu_alone_keeps_its_gtt(monkeypatch):
+    hardware = _detect_with(monkeypatch, [], [_radeon_780m()])
+
+    (apu,) = hardware.gpus
+    assert apu.vram_bytes == 512 * 1024**2 + 15 * _GiB
+
+
+def test_apu_with_a_real_carve_out_stays_beside_a_dedicated_card(monkeypatch):
+    strix_halo = _radeon_780m(carve_out=64 * _GiB)
+    hardware = _detect_with(monkeypatch, [_rtx_4060_laptop()], [strix_halo])
+
+    assert hardware.gpus[1].vram_bytes == 64 * _GiB + 15 * _GiB
 
 
 def test_rtx_3060_defaults_to_the_12_gb_card():
