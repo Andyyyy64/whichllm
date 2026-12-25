@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import zlib
 
 INDEX_SCHEMA_VERSION = 1
 INDEX_FILENAME = "index.json.gz"
@@ -44,7 +45,13 @@ def decode_index(raw: bytes) -> dict:
     """Decode an index file; raises ValueError if it is not a valid index."""
     try:
         payload = json.loads(gzip.decompress(raw).decode("utf-8"))
-    except (OSError, EOFError, UnicodeDecodeError, json.JSONDecodeError) as e:
+    except (
+        OSError,
+        EOFError,
+        zlib.error,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+    ) as e:
         raise ValueError(f"index is not gzip JSON: {e}") from e
     problems = structure_problems(payload)
     if problems:
