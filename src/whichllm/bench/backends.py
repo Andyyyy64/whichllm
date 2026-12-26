@@ -86,9 +86,11 @@ def _sample(tok_per_sec: object, tokens: object) -> Sample:
     return Sample(float(tok_per_sec), tokens)
 
 
-def _post_json(url: str, body: dict, runtime: str) -> dict:
+def _post_json(url: str, body: dict, runtime: str, *, trust_env: bool = True) -> dict:
     try:
-        response = httpx.post(url, json=body, timeout=_GENERATE_TIMEOUT_SECONDS)
+        response = httpx.post(
+            url, json=body, timeout=_GENERATE_TIMEOUT_SECONDS, trust_env=trust_env
+        )
     except httpx.HTTPError as error:
         raise BenchError(f"{runtime} did not answer at {url}: {error}") from error
     if response.status_code != 200:
@@ -152,7 +154,9 @@ class LlamaServer(Backend):
                 )
             try:
                 response = httpx.get(
-                    f"{self._url}/health", timeout=_REQUEST_TIMEOUT_SECONDS
+                    f"{self._url}/health",
+                    timeout=_REQUEST_TIMEOUT_SECONDS,
+                    trust_env=False,
                 )
             except httpx.HTTPError:
                 response = None
@@ -163,7 +167,9 @@ class LlamaServer(Backend):
 
     def _build_info(self) -> str | None:
         try:
-            props = httpx.get(f"{self._url}/props", timeout=_REQUEST_TIMEOUT_SECONDS)
+            props = httpx.get(
+                f"{self._url}/props", timeout=_REQUEST_TIMEOUT_SECONDS, trust_env=False
+            )
             return props.json().get("build_info")
         except (httpx.HTTPError, ValueError):
             return None
@@ -193,6 +199,7 @@ class LlamaServer(Backend):
                 "ignore_eos": True,
             },
             "llama-server",
+            trust_env=False,
         )
         timings = result.get("timings") or {}
         return _sample(timings.get("predicted_per_second"), timings.get("predicted_n"))
