@@ -165,6 +165,7 @@ whichllm --json                   # rows include placement and the run recipe
 whichllm hardware                 # what was detected
 whichllm engines                  # which inference engines run here
 whichllm plan "qwen3 32b"         # what GPU a model needs
+whichllm plan "qwen3 32b" --rent  # and what renting one costs per hour
 whichllm upgrade "RTX 4090" "RTX 5090"   # compare against candidate GPUs
 whichllm run                      # download the top pick and chat with it
 whichllm bench                    # measure the top pick on this machine

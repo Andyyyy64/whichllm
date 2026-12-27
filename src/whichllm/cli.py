@@ -233,6 +233,11 @@ def plan(
     quant: Optional[str] = typer.Option(
         None, "--quant", "-q", help="Target quantization (default: Q4_K_M)"
     ),
+    rent: bool = typer.Option(
+        False,
+        "--rent",
+        help="Also list cloud GPUs that hold the model, with current hourly prices",
+    ),
     json_output: bool = typer.Option(False, "--json", help="Output as JSON"),
     refresh: bool = typer.Option(
         False, "--refresh", help="Ignore cache and re-fetch models"
@@ -243,6 +248,7 @@ def plan(
         model_name=model_name,
         context_length=context_length,
         quant=quant,
+        rent=rent,
         json_output=json_output,
         refresh=refresh,
     )

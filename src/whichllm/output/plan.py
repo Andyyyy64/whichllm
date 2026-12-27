@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
 from whichllm.models.types import GGUFVariant, ModelInfo
 from whichllm.output import _console
 from whichllm.output.formatting import _format_bytes, _format_params
+
+if TYPE_CHECKING:
+    from whichllm.engine.rental import RentalOption
 
 
 def display_plan(
@@ -157,3 +163,50 @@ def display_plan(
             f"  [yellow]Note:[/] No single GPU can fully load this model at {target_quant}. "
             "Consider a lower quantization or multi-GPU setup."
         )
+
+
+def display_rental(
+    options: list[RentalOption],
+    target_quant: str,
+    updated_at: str | None = None,
+    error: str | None = None,
+) -> None:
+    """Display the cloud GPUs that hold the model, cheapest first."""
+    from whichllm.hardware.rental_prices import SOURCE_URL
+
+    if error is not None:
+        _console.console.print(
+            f"  [yellow]Note:[/] Could not read rental prices: {escape(error)}"
+        )
+        return
+    if not options:
+        _console.console.print(
+            f"  [yellow]Note:[/] No single GPU for rent holds this model at "
+            f"{target_quant}."
+        )
+        return
+
+    table = Table(title=f"Cloud GPUs that hold it ({target_quant})", show_lines=True)
+    table.add_column("GPU", style="bold", min_width=14)
+    table.add_column("VRAM", justify="right", width=8)
+    table.add_column("From", justify="right", width=11)
+    table.add_column("Cloud", min_width=10)
+    table.add_column("Est. Speed", justify="right", width=11)
+    for option in options:
+        price = option.price
+        table.add_row(
+            f"[link={price.url}]{escape(price.gpu)}[/link]",
+            f"{price.vram_gb:g} GB",
+            f"${price.usd_per_hour:.2f}/hr",
+            escape(price.cloud),
+            f"{option.estimated_tok_per_sec:.1f} tok/s",
+        )
+    _console.console.print(table)
+
+    read_at = ""
+    if updated_at and len(updated_at) >= 16:
+        read_at = f", read {escape(updated_at[:16].replace('T', ' '))} UTC"
+    _console.console.print(
+        f"  [dim]Lowest on-demand rate for one whole GPU{read_at}.[/]\n"
+        f"  [dim]Disk and traffic can cost extra. Prices: {SOURCE_URL}[/]"
+    )

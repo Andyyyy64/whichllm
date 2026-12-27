@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- `whichllm plan --rent` lists the cloud GPUs that hold a model with their
+  current hourly price and estimated speed, for a model that is too big for
+  the GPU you have. Prices come from FastGPU's keyless list and are fetched
+  only when the option is given.
+
 ## [0.6.11] - 2026-12-24
 
 ### Added

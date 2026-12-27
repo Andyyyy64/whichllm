@@ -223,8 +223,9 @@ def display_plan_json(
     model: ModelInfo,
     context_length: int,
     target_quant: str,
+    rental: dict | None = None,
 ) -> None:
-    """Output plan results as JSON."""
+    """Output plan results as JSON, with a ``rental`` object for ``--rent``."""
     from whichllm.constants import (
         GPU_BANDWIDTH,
         DEFAULT_BYTES_PER_WEIGHT,
@@ -328,6 +329,8 @@ def display_plan_json(
         "vram_by_quant": vram_by_quant,
         "gpu_compatibility": gpus,
     }
+    if rental is not None:
+        output["rental"] = rental
     _console.console.print_json(json.dumps(output, ensure_ascii=False))
 
 

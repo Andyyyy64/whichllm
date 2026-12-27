@@ -348,6 +348,7 @@ Options:
 | --- | --- |
 | `--context-length`, `-c` | Context length for the memory estimate. Accepts integers or `k` shorthand such as `128k`. Default: `4096` |
 | `--quant`, `-q` | Target quantization. Default: `Q4_K_M` |
+| `--rent` | Also list cloud GPUs that hold the model, with current hourly prices |
 | `--json` | Print the plan as JSON |
 | `--refresh` | Ignore model cache and fetch again |
 
@@ -358,7 +359,19 @@ whichllm plan "llama 3 70b"
 whichllm plan "Qwen2.5-72B" --quant Q8_0
 whichllm plan "mistral 7b" --context-length 32768
 whichllm plan "mistral 7b" --context-length 32k
+whichllm plan "llama 3 70b" --rent
 ```
+
+`--rent` is for a model that is too big for the GPU you have. It lists up to
+five cloud GPUs that hold the model at the target quantization, cheapest
+first, and leaves out a GPU that costs more without being at least 10% faster.
+A price is the lowest on-demand rate for one whole GPU, including marketplaces
+where private hosts rent out their machines. Disk and traffic can cost extra.
+
+Prices come from [FastGPU](https://fastgpu.co/docs), a price comparison of GPU
+clouds that needs no key. They are fetched only with `--rent`. The request
+asks for the full list, so it does not contain the model or your hardware. If the list cannot be read, the plan is still printed. With `--json`
+the result is under `rental`, and `rental.error` says why it is empty.
 
 ## `upgrade`
 

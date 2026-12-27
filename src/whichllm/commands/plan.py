@@ -21,6 +21,7 @@ def plan_command(
     model_name: str,
     context_length: int,
     quant: str | None,
+    rent: bool,
     json_output: bool,
     refresh: bool,
 ) -> None:
@@ -97,9 +98,55 @@ def plan_command(
 
     target_quant = quant.upper() if quant else "Q4_K_M"
 
+    if not rent:
+        if json_output:
+            display_plan_json(model, context_length, target_quant)
+        else:
+            console.print()
+            display_plan(model, context_length, target_quant)
+            console.print()
+        return
+
+    from whichllm.engine.rental import rental_options
+    from whichllm.hardware.rental_prices import RentalPricesError, fetch_rental_prices
+    from whichllm.output.display import display_rental
+
+    options, updated_at, error = [], None, None
+    try:
+        price_list = fetch_rental_prices()
+    except RentalPricesError as e:
+        error = str(e)
+    else:
+        updated_at = price_list.updated_at
+        options = rental_options(model, context_length, target_quant, price_list.prices)
+
     if json_output:
-        display_plan_json(model, context_length, target_quant)
+        rental = _rental_json(options, updated_at, error)
+        display_plan_json(model, context_length, target_quant, rental=rental)
     else:
         console.print()
         display_plan(model, context_length, target_quant)
         console.print()
+        display_rental(options, target_quant, updated_at, error)
+        console.print()
+
+
+def _rental_json(options: list, updated_at: str | None, error: str | None) -> dict:
+    from whichllm.hardware.rental_prices import SOURCE_NAME
+
+    return {
+        "source": SOURCE_NAME,
+        "updated_at": updated_at,
+        "error": error,
+        "gpus": [
+            {
+                "name": option.price.gpu,
+                "vram_gb": option.price.vram_gb,
+                "usd_per_hour": option.price.usd_per_hour,
+                "cloud": option.price.cloud,
+                "estimated_tok_per_sec": round(option.estimated_tok_per_sec, 1),
+                "url": option.price.url,
+            }
+            for option in options
+        ],
+    }
