@@ -308,7 +308,7 @@ def _abyss_packs_named_for_a_pc():
 
 
 @pytest.mark.parametrize(
-    ("model", "pack", "gpu_gb", "ram_gb"), _abyss_packs_named_for_a_pc()
+    ("model", "pack", "gpu_gb", "ram_gb"), list(_abyss_packs_named_for_a_pc())
 )
 def test_an_abyss_pack_runs_on_the_pc_it_is_named_for(model, pack, gpu_gb, ram_gb):
     # What such a PC reports: a "64 GB" one has about 62.5 GiB, a "16 GB" GPU 15.8.
