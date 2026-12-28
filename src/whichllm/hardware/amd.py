@@ -73,14 +73,24 @@ def apus_yield_to_dedicated_gpus(gpus: list[GPUInfo]) -> None:
     laptop, more than the RTX 4060 beside it, and the largest pool is the one
     models are placed and timed on. A model runs on the card, though, so
     such an APU goes back to no memory of its own, which keeps it out of the
-    fit as it was before its GTT was read. One with a real carve-out stays.
+    fit as it was before its GTT was read.
+
+    The APU gives way when its carve-out is smaller than the card's VRAM and
+    the card's memory is faster. A raised carve-out of 2 or 4 GB still gives
+    way to an 8 GB card, while Strix Halo keeps the fit next to a GT 1030 and
+    gives way to an RTX 4090. A card with no known bandwidth counts as faster.
     """
-    if not any(not gpu.shared_memory and gpu.vram_bytes >= 2 * _GiB for gpu in gpus):
-        return
+    cards = [g for g in gpus if not g.shared_memory and g.vram_bytes >= 2 * _GiB]
     for gpu in gpus:
         if gpu.vendor != "amd" or not gpu.shared_memory or gpu.gtt_bytes <= 0:
             continue
-        if gpu.vram_bytes - gpu.gtt_bytes < 2 * _GiB:
+        carve_out = gpu.vram_bytes - gpu.gtt_bytes
+        bandwidth = gpu.memory_bandwidth_gbps or 0
+        if any(
+            carve_out < card.vram_bytes
+            and (card.memory_bandwidth_gbps or float("inf")) > bandwidth
+            for card in cards
+        ):
             gpu.vram_bytes = 0
             gpu.gtt_bytes = 0
 

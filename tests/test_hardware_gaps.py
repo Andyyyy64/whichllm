@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import pytest
+
 import whichllm.hardware.amd as amd
 import whichllm.hardware.detector as detector
 from whichllm.engine.compatibility import check_compatibility
+from whichllm.hardware.gpu_db import resolve_detected_bandwidth
 from whichllm.hardware.gpu_simulator import create_synthetic_gpu
 from whichllm.hardware.ram_bandwidth import RamBandwidth
 from whichllm.hardware.types import GPUInfo
@@ -126,6 +129,50 @@ def test_apu_with_a_real_carve_out_stays_beside_a_dedicated_card(monkeypatch):
     hardware = _detect_with(monkeypatch, [_rtx_4060_laptop()], [strix_halo])
 
     assert hardware.gpus[1].vram_bytes == 64 * _GiB + 15 * _GiB
+
+
+@pytest.mark.parametrize("carve_out_gb", [2, 4])
+def test_apu_with_a_raised_carve_out_still_gives_way_to_a_larger_card(
+    monkeypatch, carve_out_gb
+):
+    """A carve-out raised in the BIOS is still smaller than the RTX 4060's
+    8 GB, and with its GTT the APU would be a 17 or 19 GB GPU."""
+    apu = _radeon_780m(carve_out=carve_out_gb * _GiB)
+    hardware = _detect_with(monkeypatch, [_rtx_4060_laptop()], [apu])
+
+    assert hardware.gpus[1].vram_bytes == 0
+
+
+def _strix_halo() -> GPUInfo:
+    return amd._make_gpu(
+        "Strix Halo [Radeon Graphics]",
+        vram_bytes=512 * 1024**2,
+        gtt_bytes=63 * _GiB,
+    )
+
+
+def _nvidia_card(name: str, vram_gb: int) -> GPUInfo:
+    return GPUInfo(
+        name=name,
+        vendor="nvidia",
+        vram_bytes=vram_gb * _GiB,
+        memory_bandwidth_gbps=resolve_detected_bandwidth(name, vram_gb * _GiB),
+    )
+
+
+def test_strix_halo_keeps_the_fit_beside_a_slower_card(monkeypatch):
+    """A GT 1030 has 2 GB of memory slower than Strix Halo's own."""
+    gt_1030 = _nvidia_card("NVIDIA GeForce GT 1030", 2)
+    hardware = _detect_with(monkeypatch, [gt_1030], [_strix_halo()])
+
+    assert hardware.gpus[1].vram_bytes == 512 * 1024**2 + 63 * _GiB
+
+
+def test_strix_halo_gives_way_to_a_faster_card(monkeypatch):
+    rtx_4090 = _nvidia_card("NVIDIA GeForce RTX 4090", 24)
+    hardware = _detect_with(monkeypatch, [rtx_4090], [_strix_halo()])
+
+    assert hardware.gpus[1].vram_bytes == 0
 
 
 def test_rtx_3060_defaults_to_the_12_gb_card():
