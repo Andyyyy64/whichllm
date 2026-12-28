@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- Map Muse Glimmer 1.5's AA leaderboard score to its own model repository and
+  fetch that base explicitly, so compatible quantized variants can inherit
+  the score instead of being unscored. (#361)
+
 ## [0.6.11] - 2026-12-24
 
 ### Added
