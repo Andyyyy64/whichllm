@@ -6,14 +6,14 @@
   "evidence": "documented",
   "upstream": {
     "github": "LostRuins/koboldcpp",
-    "version": "1.126.2",
-    "released_at": "2026-12-04",
+    "version": "1.127",
+    "released_at": "2026-12-21",
     "status": "active"
   },
-  "checked_at": "2026-12-07",
+  "checked_at": "2026-12-22",
   "sources": [
     "https://github.com/LostRuins/koboldcpp",
-    "https://github.com/LostRuins/koboldcpp/releases/tag/v1.126.2",
+    "https://github.com/LostRuins/koboldcpp/releases/tag/v1.127",
     "https://github.com/LostRuins/koboldcpp/blob/concedo/koboldcpp.py"
   ],
   "platforms": [
@@ -77,5 +77,5 @@
     "path": "/api/extra/version",
     "contains": "KoboldCpp"
   },
-  "note": "One executable per platform. Memory-mapping is off unless --usemmap is given, so the model loads fully into RAM."
+  "note": "One executable per platform. Memory-mapping is off unless --usemmap is given, so the model loads fully into RAM. Qwen4 needs 1.126 or newer, and since 1.127 --ple loads its n-gram table from a separate file."
 }

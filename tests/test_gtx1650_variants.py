@@ -87,6 +87,35 @@ def test_gtx1650_super_does_not_fall_through_to_base_1650():
         resolve_detected_bandwidth("NVIDIA GeForce GTX 1650 SUPER", 4 * 1024**3, 0.0)
         == 192.0
     )
+    assert (
+        resolve_detected_bandwidth(
+            "NVIDIA GeForce GTX 1650 SUPER", 4 * 1024**3, GDDR5_CLOCK
+        )
+        == 192.0
+    )
+
+
+def test_gtx1650_mobile_and_ti_variants_are_not_hijacked_by_desktop_clock_table():
+    # Mobile / Max-Q / Ti variants carry their own memory specs and must not be
+    # intercepted by the desktop GTX 1650 clock-threshold table.
+    assert (
+        resolve_detected_bandwidth(
+            "NVIDIA GeForce GTX 1650 Laptop GPU", 4 * 1024**3, 5001.0
+        )
+        == 192.0
+    )
+    assert (
+        resolve_detected_bandwidth(
+            "NVIDIA GeForce GTX 1650 with Max-Q Design", 4 * 1024**3, 3500.0
+        )
+        is None
+    )
+    assert (
+        resolve_detected_bandwidth(
+            "NVIDIA GeForce GTX 1650 Ti with Max-Q Design", 4 * 1024**3, 5001.0
+        )
+        is None
+    )
 
 
 def test_gddr6_estimate_scales_with_bandwidth_and_matches_measured():

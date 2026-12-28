@@ -91,4 +91,14 @@ def availability(
     return Availability(card, None, reason)
 
 
-__all__ = ["Availability", "availability"]
+def runs_format(card: EngineCard, weights: str, hardware: HardwareInfo) -> bool:
+    """Whether this machine's GPU is new enough for the engine to serve this
+    format of Hugging Face weights. Only NVIDIA GPUs have such a minimum."""
+    needed = dict(card.format_min_compute_capability).get(weights)
+    gpu = _main_gpu(hardware)
+    if needed is None or gpu is None or gpu.vendor != "nvidia":
+        return True
+    return gpu.compute_capability is not None and gpu.compute_capability >= needed
+
+
+__all__ = ["Availability", "availability", "runs_format"]

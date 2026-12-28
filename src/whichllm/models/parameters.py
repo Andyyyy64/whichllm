@@ -5,39 +5,41 @@ from __future__ import annotations
 import re
 
 
+# "35B", "35B-A3B" and "1T-A52B". "8bit" and "2.9bpw" are not sizes, and the T
+# counts only in front of the active part, because bitnet-b1.58-2B-4T was
+# trained on 4T tokens. An "A13B" with no total before it is the active part.
+_NAME_SIZE_RE = re.compile(
+    r"([-_]a)?(\d+(?:\.\d+)?)(?:(b)(?![a-z])|t(?=[-_]?a\d+(?:\.\d+)?b(?![a-z])))"
+    r"(?:[-_]?a\d+(?:\.\d+)?b(?![a-z]))?"
+)
+_NAME_ACTIVE_SIZE_RE = re.compile(r"\d+(?:\.\d+)?[bt][-_]?a(\d+(?:\.\d+)?)b")
+
+
+def params_b_from_name(name: str | None) -> float | None:
+    """The size a model name gives, in billions of parameters."""
+    if not name:
+        return None
+    sizes = [
+        float(number) * (1 if billions else 1000)
+        for active, number, billions in _NAME_SIZE_RE.findall(name.lower())
+        if not active
+    ]
+    return max(sizes, default=0) or None
+
+
 def _extract_size_hint_from_id(model_id: str | None) -> int | None:
     """Extract parameter size hint (in params) from model ID like 27B or 30B-A3B."""
-    if not model_id:
-        return None
-    lower = model_id.lower()
-    # "8bit" and "2.9bpw" are not sizes.
-    matches = re.findall(r"(\d+(?:\.\d+)?)b(?![a-z])(?:-a\d+(?:\.\d+)?b)?", lower)
-    if not matches:
-        return None
-    try:
-        max_b = max(float(m) for m in matches)
-    except ValueError:
-        return None
-    if max_b <= 0:
-        return None
-    return int(max_b * 1e9)
+    size = params_b_from_name(model_id)
+    return int(size * 1e9) if size else None
 
 
 def _extract_active_size_hint_from_id(model_id: str | None) -> int | None:
-    """Extract MoE active parameter hint from names like 35B-A3B."""
+    """Extract MoE active parameter hint from names like 35B-A3B or 1T-A52B."""
     if not model_id:
         return None
-    lower = model_id.lower()
-    matches = re.findall(r"\d+(?:\.\d+)?b[-_]?a(\d+(?:\.\d+)?)b", lower)
-    if not matches:
-        return None
-    try:
-        max_b = max(float(m) for m in matches)
-    except ValueError:
-        return None
-    if max_b <= 0:
-        return None
-    return int(max_b * 1e9)
+    sizes = [float(m) for m in _NAME_ACTIVE_SIZE_RE.findall(model_id.lower())]
+    size = max(sizes, default=0)
+    return int(size * 1e9) if size else None
 
 
 def _is_quantized_repo_name(model_id: str) -> bool:

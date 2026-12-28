@@ -161,7 +161,7 @@ def _understates_its_base(model: ModelInfo, params_by_repo: dict[str, int]) -> b
 
 # Checkpoints vLLM serves through its Marlin kernels, which need Ampere or newer
 # (compute capability 8.0). Blackwell (10.0+) runs FP4 natively.
-_AMPERE_FORMATS = frozenset({"NVFP4", "FP8"})
+_AMPERE_FORMATS = frozenset({"NVFP4", "MXFP4", "FP8"})
 _MIN_COMPUTE_CAPABILITY = (8, 0)
 _NATIVE_FP4_CAPABILITY = (10, 0)
 # MLX runs on Apple Silicon only, and a Mac's ranking takes GGUF files.

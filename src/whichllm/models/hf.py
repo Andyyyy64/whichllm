@@ -15,7 +15,11 @@ from whichllm.models.http import (
     RETRYABLE_STATUS_CODES,
     get_with_retries,
 )
-from whichllm.models.parser import _extract_published_at, _parse_model
+from whichllm.models.parser import (
+    _extract_published_at,
+    _parse_model,
+    parse_catalog_model,
+)
 from whichllm.models.types import ModelInfo
 
 logger = logging.getLogger(__name__)
@@ -236,7 +240,7 @@ def _append_new_models(
 ) -> None:
     for data in data_list:
         if data.get("id") not in seen_ids:
-            model = _parse_model(data)
+            model = parse_catalog_model(data)
             if model:
                 models.append(model)
                 seen_ids.add(model.id)
@@ -283,7 +287,7 @@ async def _fetch_frontier_models(
             logger.debug(f"Frontier fetch failed for {model_id}: {e}")
             report.failed.append(model_id)
             continue
-        model = _parse_model(data)
+        model = parse_catalog_model(data)
         if model:
             models.append(model)
             seen_ids.add(model.id)
@@ -336,7 +340,7 @@ async def fetch_models(
             client, _model_list_params(limit, sort="downloads")
         )
         for data in data_list:
-            model = _parse_model(data)
+            model = parse_catalog_model(data)
             if model:
                 models.append(model)
 

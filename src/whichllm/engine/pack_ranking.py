@@ -207,6 +207,9 @@ def attach_engine_alternatives(
     pack of the same model family fits in memory are listed, those with a
     speed in their docs first, each with its best-rated pack: the smallest
     quality penalty, then the larger file.
+
+    A family can hold a fine-tune that has packs of its own (Hydra-1-Flash is
+    in GLM-5.3-Flash's). Those packs are named on that model's row only.
     """
     catalog = {m.id.casefold(): m for m in models}
     best: dict[tuple[str, str], tuple[tuple[float, int], PackOption]] = {}
@@ -223,13 +226,16 @@ def attach_engine_alternatives(
             -quant_quality_penalty(base, variant, repo),
             variant.file_size_bytes,
         )
-        key = (base.family_id, option.card.id)
+        key = (base.id.casefold(), option.card.id)
         if key not in best or rank > best[key][0]:
             best[key] = (rank, option)
+    with_packs = {m.base.casefold() for card in cards for m in card.models}
     for result in results:
         if result.pack_launch:
             continue
-        family = result.model.family_id
+        model_id = result.model.id.casefold()
+        if model_id not in with_packs:
+            model_id = result.model.family_id.casefold()
         alternatives = [
             EngineAlternative(
                 engine=option.card.id,
@@ -237,8 +243,8 @@ def attach_engine_alternatives(
                 launch=option.pack.launch,
                 docs_speed=_docs_speed(option.pack),
             )
-            for (fam, _), (_, option) in sorted(best.items())
-            if fam == family
+            for (model, _), (_, option) in sorted(best.items())
+            if model == model_id
         ]
         alternatives.sort(key=lambda a: a.docs_speed is None)
         result.engine_alternatives = alternatives[:_ALTERNATIVES_PER_ROW]

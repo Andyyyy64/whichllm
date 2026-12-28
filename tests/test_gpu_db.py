@@ -147,3 +147,36 @@ def test_static_bandwidth_compound_lspci_name():
     assert bw > 0
     # The same answer flows through the public resolver.
     assert resolve_detected_bandwidth(compound, 12 * _GiB) == bw
+
+
+# --- token-boundary matching -----------------------------------------------
+
+
+def test_static_bandwidth_does_not_hijack_longer_model_tokens():
+    # Short curated keys ("A100", "P100", "T4", "M4", "M5", "RX 6800", "RX 7600")
+    # must not match inside longer model numbers or unrelated suffixes.
+    cases = [
+        ("NVIDIA RTX A1000", 6 * _GiB, 192.0),
+        ("NVIDIA Quadro P1000", 4 * _GiB, 96.13),
+        ("NVIDIA T400 4GB", 4 * _GiB, 80.0),
+        ("NVIDIA Tesla M40 24GB", 24 * _GiB, 288.4),
+        ("NVIDIA Quadro M4000", 8 * _GiB, 192.3),
+        ("NVIDIA Quadro M5000", 8 * _GiB, 211.6),
+        ("NVIDIA A800 SXM4 80GB", 80 * _GiB, 2040.0),
+        ("NVIDIA H800 SXM5", 80 * _GiB, 3360.0),
+        ("AMD Radeon RX 6800M", 12 * _GiB, 384.0),
+        ("AMD Radeon RX 7600M", 8 * _GiB, 256.0),
+    ]
+    for name, vram, expected_bw in cases:
+        assert _static_bandwidth(name) is None, name
+        assert resolve_detected_bandwidth(name, vram) == expected_bw, name
+
+
+def test_static_bandwidth_keeps_hyphenated_and_exact_datacenter_names():
+    # Non-alphanumeric separators (spaces, hyphens) remain valid token boundaries.
+    assert _static_bandwidth("NVIDIA A100-SXM4-40GB") == 1555.0
+    assert _static_bandwidth("Tesla P100-PCIE-16GB") == 732.0
+    assert _static_bandwidth("Tesla T4") == 320.0
+    assert _static_bandwidth("NVIDIA L40S") == 864.0
+    assert _static_bandwidth("Apple M4") == 120.0
+    assert _static_bandwidth("Apple M5 Max") == 614.0

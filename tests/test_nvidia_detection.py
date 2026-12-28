@@ -7,7 +7,11 @@ from unittest.mock import Mock
 import pytest
 
 import whichllm.hardware.nvidia as nvidia
-from whichllm.hardware.nvidia import _lookup_compute_capability, detect_nvidia_gpus
+from whichllm.hardware.nvidia import (
+    _lookup_compute_capability,
+    _make_nvidia_gpu,
+    detect_nvidia_gpus,
+)
 
 
 def test_nvidia_smi_fallback_when_pynvml_missing(monkeypatch):
@@ -260,6 +264,45 @@ def test_consumer_blackwell_is_capability_12(name):
     assert _lookup_compute_capability(f"NVIDIA GeForce {name}") == (12, 0)
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "NVIDIA RTX A1000",
+        "NVIDIA Quadro P1000",
+        "NVIDIA T400 4GB",
+        "NVIDIA Jetson T4000",
+    ],
+)
+def test_compute_capability_does_not_match_short_key_prefix(name):
+    assert _lookup_compute_capability(name) is None
+
+
+@pytest.mark.parametrize(
+    ("name", "capability"),
+    [
+        ("Tesla V100S-PCIE-32GB", (7, 0)),
+        ("Quadro GV100", (7, 0)),
+        ("Quadro GP100", (6, 0)),
+        ("NVIDIA T4G", (7, 5)),
+        ("NVIDIA A100X", (8, 0)),
+        ("NVIDIA RTX A4000H", (8, 6)),
+        ("NVIDIA L40G", (8, 9)),
+        ("NVIDIA GH200 480GB", (9, 0)),
+    ],
+)
+def test_cards_named_after_another_card_keep_their_capability(name, capability):
+    # A letter before or after the shorter name keeps it from matching, so
+    # each of these needs an entry of its own.
+    assert _lookup_compute_capability(name) == capability
+
+
+def test_compute_capability_keeps_l40s_and_hyphenated_datacenter_names():
+    assert _lookup_compute_capability("NVIDIA L40S") == (8, 9)
+    assert _lookup_compute_capability("NVIDIA A100-SXM4-80GB") == (8, 0)
+    assert _lookup_compute_capability("Tesla P100-PCIE-16GB") == (6, 0)
+    assert _lookup_compute_capability("Tesla T4") == (7, 5)
+
+
 def test_a_tool_that_ignores_the_query_is_not_a_gpu(monkeypatch):
     # #190: a wrapper named nvidia-smi on a Jetson printed its own table and
     # exited 0, and its first row became a 1 MB GPU with compute capability 8.9.
@@ -274,3 +317,45 @@ def test_a_tool_that_ignores_the_query_is_not_a_gpu(monkeypatch):
     )
 
     assert nvidia._detect_nvidia_gpus_via_smi() == []
+
+
+@pytest.mark.parametrize(
+    ("name", "vram_gb", "capability", "bandwidth"),
+    [
+        ("Tesla V100S-PCIE-32GB", 32, (7, 0), 1130.0),
+        ("NVIDIA A800-SXM4-80GB", 80, (8, 0), 2040.0),
+        ("NVIDIA A800 80GB PCIe", 80, (8, 0), 1940.0),
+        ("NVIDIA A800 40GB Active", 40, (8, 0), 1560.0),
+        ("NVIDIA GH200 480GB", 96, (9, 0), 4000.0),
+        ("NVIDIA GH200 144G HBM3e", 144, (9, 0), 4900.0),
+        ("NVIDIA H800 PCIe", 80, (9, 0), 2040.0),
+        ("NVIDIA T4G", 16, (7, 5), 320.0),
+        ("NVIDIA A10G", 24, (8, 6), 600.2),
+        ("NVIDIA A40", 48, (8, 6), 695.8),
+        ("NVIDIA T400 4GB", 4, (7, 5), 80.0),
+        ("Quadro P1000", 4, (6, 1), 96.13),
+        ("NVIDIA RTX A1000", 8, (8, 6), 192.0),
+        ("NVIDIA RTX A1000 6GB Laptop GPU", 6, (8, 6), 132.0),
+        ("NVIDIA RTX A1000 Laptop GPU", 4, (8, 6), 176.0),
+        ("NVIDIA RTX A2000 12GB", 12, (8, 6), 288.0),
+        ("NVIDIA RTX 6000 Ada Generation", 48, (8, 9), 960.0),
+        ("NVIDIA RTX PRO 6000 Blackwell Workstation Edition", 96, (12, 0), 1790.0),
+        ("NVIDIA RTX PRO 6000 Blackwell Server Edition", 96, (12, 0), 1790.0),
+        ("NVIDIA RTX PRO 4000 Blackwell SFF Edition", 24, (12, 0), 432.0),
+        ("NVIDIA GeForce GTX 780M", 4, (3, 0), 160.0),
+        ("NVIDIA GeForce RTX 3050 6GB Laptop GPU", 6, (8, 6), 168.0),
+        ("NVIDIA GeForce RTX 3050 Laptop GPU", 4, (8, 6), 192.0),
+    ],
+)
+def test_the_name_the_driver_reports_resolves(name, vram_gb, capability, bandwidth):
+    gpu = _make_nvidia_gpu(name, vram_gb * 1024**3, detected_by="test")
+
+    assert gpu.compute_capability == capability
+    assert gpu.memory_bandwidth_gbps == pytest.approx(bandwidth, rel=0.01)
+
+
+def test_an_unknown_nvidia_card_resolves_nothing():
+    gpu = _make_nvidia_gpu("NVIDIA Z9999", 8 * 1024**3, detected_by="test")
+
+    assert gpu.compute_capability is None
+    assert gpu.memory_bandwidth_gbps is None

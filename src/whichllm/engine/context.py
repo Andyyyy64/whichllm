@@ -56,8 +56,8 @@ def max_context_tokens(
 
     if holds(limit):
         return limit
-    # The row was ranked at context_length, so that much holds and limit does not.
-    low, high = context_length // _STEP, limit // _STEP
+    # Round the rejected limit up so a lower, untested step remains searchable.
+    low, high = context_length // _STEP, (limit + _STEP - 1) // _STEP
     while high - low > 1:
         middle = (low + high) // 2
         if holds(middle * _STEP):

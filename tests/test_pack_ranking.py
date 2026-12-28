@@ -355,6 +355,41 @@ def test_a_ranked_row_names_the_engines_that_also_run_its_model(monkeypatch):
     assert "strata launch --family qwen --model iq3_s" in shown
 
 
+def test_a_fine_tune_with_its_own_packs_keeps_them_to_its_own_row():
+    # Hydra-1-Flash is grouped with the model it was made from.
+    family = "zai-org/glm-5.3-flash"
+    glm = ModelInfo(
+        id="zai-org/GLM-5.3-Flash",
+        family_id=family,
+        name="GLM-5.3-Flash",
+        parameter_count=321_000_000_000,
+    )
+    hydra = ModelInfo(
+        id="perplexity-ai/hydra-1-flash",
+        family_id=family,
+        name="hydra-1-flash",
+        parameter_count=321_000_000_000,
+    )
+    rows = [
+        CompatibilityResult(
+            model=model,
+            gguf_variant=None,
+            can_run=True,
+            vram_required_bytes=0,
+            vram_available_bytes=0,
+        )
+        for model in (glm, hydra)
+    ]
+    abyss = tuple(card for card in CARDS if card.id == "abyss")
+    pc = _machine(vram_gb=32, ram_gb=192)
+
+    attach_engine_alternatives(rows, [glm, hydra], pc, abyss)
+
+    launches = [[a.launch for a in row.engine_alternatives] for row in rows]
+    assert launches[0] and "--model hydra" not in launches[0][0]
+    assert launches[1] == ["./setup-deepseek.sh --model hydra"]
+
+
 def test_json_rows_list_engine_alternatives(monkeypatch):
     from whichllm.output.json_output import display_json
 

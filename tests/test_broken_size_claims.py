@@ -144,6 +144,11 @@ def test_ranking_skips_such_a_file_from_an_older_index():
         ("BlackwellBoy/Model-EXL3-2.9bpw", None),
         ("Qwen/Qwen3.6-35B-A3B", 35.0),
         ("org/Llama-3.1-8B-Instruct", 8.0),
+        ("mistralai/Mistral-Large-4-1T-A52B", 1000.0),
+        # The 4T is the tokens it was trained on.
+        ("microsoft/bitnet-b1.58-2B-4T", 2.0),
+        # Only the active part is in the name.
+        ("tencent/Hunyuan-A13B-Instruct", None),
     ],
 )
 def test_bit_widths_are_not_sizes(model_id, params_b):

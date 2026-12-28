@@ -8,6 +8,7 @@ import httpx
 
 import whichllm.models.file_sizes as file_sizes
 from whichllm.engine.quantization import estimate_weight_bytes
+from whichllm.models.gguf import _extract_gguf_variants
 from whichllm.models.serialization import dicts_to_models, models_to_dicts
 from whichllm.models.types import GGUFVariant, ModelInfo
 
@@ -207,3 +208,49 @@ def test_pickle_shards_count_when_there_are_no_safetensors():
         "abc", {"pytorch_model-00001.bin": 3 * 10**9, "training_args.bin": 4000}
     )
     assert file_sizes._checkpoint_bytes(data) == 3 * 10**9
+
+
+def test_a_lora_labelled_with_a_quant_is_taken_out(monkeypatch):
+    # arcane-intelligence's 140 MB "IQ3_S" LoRA for Qwen4-35B-A3B.
+    lora, model = _repo("org/LoRA-GGUF", "s"), _repo("org/Small-2B-GGUF", "s")
+    models = [lora, model]
+    _serve(
+        monkeypatch,
+        {
+            lora.id: _detail("s", {"m-Q4_K_M.gguf": 8_000_000}),
+            model.id: _detail("s", _REAL),
+        },
+    )
+
+    report = asyncio.run(file_sizes.fill_file_sizes(models))
+
+    assert models == [model]
+    assert (report.fetched, report.dropped, report.failed) == (1, 1, 0)
+
+
+def test_a_head_is_not_offered_as_the_model(monkeypatch):
+    # The model's own file has no quant in its name, only the MTP head has.
+    model = _repo("org/Mix-GGUF", "s")
+    model.gguf_variants = model.gguf_variants[:1]
+    models = [model]
+    sizes = {"Mix.gguf": 1_300_000_000, "m-Q4_K_M.gguf": 40_000_000}
+    _serve(monkeypatch, {model.id: _detail("s", sizes)})
+
+    asyncio.run(file_sizes.fill_file_sizes(models))
+
+    assert models == [model]
+    assert model.gguf_variants == []
+
+
+def test_an_mtp_head_is_left_out_before_its_size_is_known():
+    names = [
+        "MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf",
+        "mtp-Qwen4-35B-A3B-Q4_0.gguf",
+        "Qwen4-35B-A3B-MTP-Q6_K.gguf",
+        "Qwen4-35B-A3B-Q4_K_M.gguf",
+    ]
+    data = {"siblings": [{"rfilename": name} for name in names]}
+
+    variants = _extract_gguf_variants(data, 56_000_000_000)
+
+    assert {v.filename for v in variants} == set(names[2:])

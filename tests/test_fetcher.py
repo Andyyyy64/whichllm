@@ -3,6 +3,7 @@
 import asyncio
 
 import httpx
+import pytest
 
 import whichllm.models.fetcher as fetcher
 from whichllm.models.fetcher import (
@@ -14,6 +15,7 @@ from whichllm.models.fetcher import (
     dicts_to_models,
     models_to_dicts,
 )
+from whichllm.models.parser import parse_catalog_model
 from whichllm.models.types import ModelInfo
 
 
@@ -889,3 +891,118 @@ def test_a_gguf_cut_with_split_is_not_a_model_to_rank():
     )
 
     assert _parse_model(parts) is None
+
+
+def test_a_trillion_parameter_moe_is_not_read_as_its_active_part():
+    # The Hub reports no parameter count for it.
+    model = _parse_model({"id": "mistralai/Mistral-Large-4-1T-A52B", "config": {}})
+
+    assert model.parameter_count == 1_000_000_000_000
+    assert model.parameter_count_active == 52_000_000_000
+    assert model.is_moe
+
+
+def _catalog_repo(
+    *files: str, model_id="someone/Qwen4-35B-A3B-Mine", tags=(), gguf_total=None
+):
+    data = {
+        "id": model_id,
+        "siblings": [{"rfilename": name} for name in files],
+        "tags": list(tags),
+        "cardData": {"base_model": "Qwen/Qwen4-35B-A3B"},
+    }
+    if gguf_total:
+        data["gguf"] = {"total": gguf_total, "architecture": "qwen4_moe"}
+    return data
+
+
+_ADAPTER = ("lora", "base_model:adapter:Qwen/Qwen4-35B-A3B")
+
+
+@pytest.mark.parametrize(
+    "repo",
+    [
+        _catalog_repo("adapter_config.json", "adapter_model.safetensors"),
+        _catalog_repo(
+            "adapter_config.json",
+            "adapter_model.safetensors",
+            "Qwen4-35B-A3B-Tools-LoRA-f16.gguf",
+            tags=_ADAPTER,
+            gguf_total=11_304_960,
+        ),
+        _catalog_repo("vectors/calm.gguf", tags=_ADAPTER, gguf_total=73_728),
+        _catalog_repo("Qwen4-35B-A3B-NVFP4.basalt", tags=("basalt",)),
+        _catalog_repo(
+            "config.json",
+            "model-00001-of-00002.safetensors",
+            "Qwen4-mmproj-F16.gguf",
+            tags=("exl3",),
+            gguf_total=446_571_248,
+        ),
+        # Its card says it does not load in llama.cpp, only in kaiLLM.
+        _catalog_repo("Qwen4-kaiPTQ-IQ2_XS.gguf", tags=("gguf", "kaiptq")),
+        _catalog_repo("loop_sidecar.safetensors"),
+        _catalog_repo("README.md"),
+    ],
+    ids=[
+        "peft",
+        "lora-gguf",
+        "vectors",
+        "basalt",
+        "exl3",
+        "kaiptq",
+        "sidecar",
+        "no-weights",
+    ],
+)
+def test_a_repository_nothing_can_load_stays_out_of_the_catalog(repo):
+    assert parse_catalog_model(repo) is None
+    # `whichllm plan <repo>` still answers for the model in the name.
+    assert _parse_model(repo) is not None
+
+
+@pytest.mark.parametrize(
+    "repo",
+    [
+        _catalog_repo("config.json", "model-00001-of-00002.safetensors"),
+        # Qwen's FP8 checkpoints are cut by layer.
+        _catalog_repo("config.json", "layers-0.safetensors", "layers-1.safetensors"),
+        _catalog_repo("params.json", "consolidated.safetensors"),
+        _catalog_repo("config.json", "pytorch_model-00001-of-00002.bin"),
+        # Vtrino keeps its shards in folders behind an index.
+        _catalog_repo(
+            "config.json", "model.safetensors.index.json", "a/layer-000.safetensors"
+        ),
+        # The merged model next to the LoRA it was made with, which the Hub
+        # counts because it is listed first.
+        _catalog_repo(
+            "a-lora-pilot.gguf",
+            "b-Q4_K_M.gguf",
+            tags=_ADAPTER,
+            gguf_total=10_911_744,
+        ),
+        _catalog_repo(
+            "adapter/adapter_config.json",
+            "redteam-Q8_0.gguf",
+            tags=_ADAPTER,
+            gguf_total=56_376_690_560,
+        ),
+        # A whole model whose file name gives no quant.
+        _catalog_repo("Ingot.gguf", gguf_total=55_518_065_792),
+        # The file list is unknown.
+        _catalog_repo(),
+    ],
+    ids=[
+        "shards",
+        "fp8-layers",
+        "mistral",
+        "pickle",
+        "index",
+        "merged-and-lora",
+        "merged",
+        "unnamed-quant",
+        "no-file-list",
+    ],
+)
+def test_a_repository_with_a_model_stays_in_the_catalog(repo):
+    assert parse_catalog_model(repo) is not None

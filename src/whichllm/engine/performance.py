@@ -57,7 +57,8 @@ _INTEL_ALCHEMIST_NAME_RE = re.compile(r"Arc (Pro )?A\d", re.IGNORECASE)
 # listed near 2,000 GB/s, and both read at about 1,100.
 _GGUF_HBM_BANDWIDTH_GBPS = 1100.0
 _HBM_NAME_RE = re.compile(
-    r"\b(A100|H100|H200|B100|B200|GH200|P100|V100|GP100|TITAN V|Instinct|CMP)\b",
+    r"\b(A100X?|A800|H100|H200|H800|B100|B200|GH200|P100|V100S?|GP100|TITAN V"
+    r"|Instinct|CMP)\b",
     re.IGNORECASE,
 )
 

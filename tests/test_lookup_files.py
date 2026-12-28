@@ -534,3 +534,116 @@ def test_a_whole_build_next_to_marked_builds_keeps_its_table_on_disk():
     assert separate_lookup_file(model, marked) == LookupFile(
         "Qwen4-35B-A3B-Q8_0-PLE.gguf", _TABLE_Q8_0
     )
+
+
+@pytest.mark.parametrize(
+    ("repo", "filename", "size", "count"),
+    [
+        (
+            "Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4-Mixed-GGUF",
+            "Qwen4-35B-A3B-v4-Standard-Mixed-Q4_K_M.gguf",
+            19_562_020_064,
+            35_037_607_040,
+        ),
+        (
+            "banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF",
+            "Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF-IQ2_XS.gguf",
+            14_700_000_000,
+            35_896_231_808,
+        ),
+    ],
+)
+def test_a_count_without_the_table_keeps_the_file_resident_whole(
+    repo, filename, size, count
+):
+    # The table is in another repository, so no table file gives it away.
+    # Yanyun233's 19.6 GB file ranked first on a 16 GB M5 as needing 9.4 GB.
+    model = _qwen4(repo, [(filename, size)], count)
+    variant = model.gguf_variants[0]
+
+    assert resident_weight_bytes(model, variant) == size
+    assert leaves_lookup_out(model, variant)
+    recipe = build_recipe(_row(model, variant), 4096)
+    assert recipe is not None
+    assert "--ple" not in recipe.llama_cpp
+    assert any("no file of the table alone" in note for note in recipe.notes)
+
+
+def test_a_count_with_the_table_makes_a_table_file_next_to_it_a_spare():
+    # AtomicChat's whole 37.9 GB file sits next to a table file. It read as
+    # 37.9 GB resident and its command asked for the table a second time.
+    model = _qwen4(
+        "AtomicChat/Qwen4-35B-A3B-GGUF",
+        [
+            ("Qwen4-35B-A3B-AD-Q4_K_M-v2.gguf", 37_900_000_000),
+            ("engram/Qwen4-35B-A3B-engram-IQ4_NL.gguf", _TABLE_IQ4_NL),
+        ],
+        55_518_065_792,
+    )
+    variant = model.gguf_variants[0]
+
+    assert 23_000_000_000 < resident_weight_bytes(model, variant) < 27_000_000_000
+    assert separate_lookup_file(model, variant) is None
+
+
+@pytest.mark.parametrize(
+    ("repo", "siblings", "table_inside"),
+    [
+        # A whole build with no table file next to it.
+        (
+            "kingjones777/Qwen4-35B-A3B-ROCmFP4-GGUF",
+            [("Qwen4-35B-A3B-Q4_0-ROCmFP4-STRIX_LEAN.gguf", 34_510_000_000)],
+            True,
+        ),
+        # A whole build next to spare copies of the table. It read as 22.9 GB
+        # resident, and its command added a second table.
+        (
+            "Xylolabs/Qwen4-35B-A3B-GGUF",
+            [
+                ("Qwen4-35B-A3B-IQ1_M.gguf", 22_905_848_352),
+                ("ple-Qwen4-35B-A3B-IQ4_NL.gguf", 11_520_258_304),
+            ],
+            True,
+        ),
+        # The table is in the file next to it.
+        (
+            "anik-jha/Qwen4-35B-A3B-Uncensored-16GB-GGUF",
+            [
+                ("Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf", 21_700_000_000),
+                ("Qwen4-35B-A3B-ngram-IQ4_NL.gguf_file", _TABLE_IQ4_NL),
+            ],
+            False,
+        ),
+        # The table is in another repository.
+        (
+            "someone/Qwen4-35B-A3B-Trunk-GGUF",
+            [("Qwen4-35B-A3B-Trunk-Q4_K_M.gguf", 21_700_000_000)],
+            False,
+        ),
+    ],
+)
+def test_the_file_size_tells_when_the_count_is_only_the_names(
+    repo, siblings, table_inside
+):
+    model = _qwen4(repo, siblings, 35_000_000_000)
+    variant = model.gguf_variants[0]
+    size = siblings[0][1]
+    resident = resident_weight_bytes(model, variant)
+
+    assert leaves_lookup_out(model, variant) is not table_inside
+    if table_inside:
+        assert resident <= size - _TABLE_IQ4_NL * 0.99
+    else:
+        assert resident == size
+
+
+def test_a_size_in_the_name_can_count_the_table():
+    # 180B is all of Flash-Next's 176.9B, the 51.2B table included.
+    model = dataclasses.replace(
+        _flash_next_model(),
+        id="FINAL-Bench/POCKET-Darwin-180B-GGUF",
+        parameter_count=176_943_899_520,
+    )
+
+    assert counts_lookup_table(model)
+    assert resident_params(model) == 176_943_899_520 - model.shape.lookup_params

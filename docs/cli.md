@@ -41,6 +41,8 @@ Common options:
 | `--gpu-index` | Detected GPU index to override when multiple GPUs are present |
 | `--vram-headroom` | Reserve per-GPU memory for runtime overhead. Default: `auto`. Accepts `none`, byte values like `1.5GB`, or percentages like `10%` |
 | `--ram-budget` | Cap RAM available for partial offload. Accepts `available`, byte values like `8GB`, or percentages like `50%` |
+| `--ignore-disk` | Skip the free-disk-space fit check. The RAM and VRAM checks still run |
+| `--disk-path` | Measure free disk space on the volume holding the given path instead of the home directory |
 | `--lm-studio-path` | Scan an additional LM Studio model library. Repeat the option for legacy or multiple custom locations |
 | `--version` | Print the installed package version |
 
@@ -81,6 +83,14 @@ For detected iGPU or unified-memory systems, use `--vram` and
 bandwidth. If multiple GPUs are detected, add `--gpu-index`
 with the GPU number from `whichllm hardware`.
 
+Ranking drops models that would not fit on disk as well as on the GPU and in
+RAM. The free space comes from the volume of the home directory by default,
+which is the wrong drive for a model library kept elsewhere. `--disk-path`
+measures the volume holding the given path instead, and `--ignore-disk`
+skips the check entirely while the RAM and VRAM checks still run. The two
+flags are mutually exclusive, and a path that does not exist is an error
+rather than a silent zero.
+
 whichllm scans `~/.lmstudio/models` for GGUF files. A recommendation is marked
 `Installed` only when its resolved Hugging Face repository and exact artifact
 path match a readable local file. Every part of a split GGUF must be present
@@ -110,6 +120,8 @@ whichllm --min-speed 4
 whichllm --markdown
 whichllm --vram-headroom 1.5GB
 whichllm --ram-budget available
+whichllm --disk-path /mnt/models
+whichllm --ignore-disk
 whichllm --lm-studio-path /mnt/models/lm-studio
 whichllm --details
 whichllm --evidence strict
@@ -218,9 +230,10 @@ The top-level `hardware` object also includes `usable_vram_bytes` per GPU,
 `ram_budget_bytes`, and `budget_notes` when memory budgets are active, plus
 `ram_bandwidth_gbps` and `ram_bandwidth_source` (`detected`, `unified`,
 `estimated`, `override` or `default`), `ram_available_bytes` (RAM free at
-start), `disk_free_bytes`, and per GPU `pcie_generation` and `pcie_lanes`
-when NVML reports them and `detected_by` (`nvml`, `nvidia-smi` or
-`device-tree`) for NVIDIA GPUs.
+start), `disk_free_bytes`, `disk_path` (the volume that was measured, or
+`null`), `disk_ignored` (`true` when `--ignore-disk` skipped the check), and
+per GPU `pcie_generation` and `pcie_lanes` when NVML reports them and
+`detected_by` (`nvml`, `nvidia-smi` or `device-tree`) for NVIDIA GPUs.
 
 ## `engines`
 
@@ -307,7 +320,13 @@ whichllm hardware --gpu "Apple M3 Max"
 whichllm hardware --gpu "RTX 3060" --vram 12
 whichllm hardware --vram 8 --bandwidth 68
 whichllm hardware --gpu "4x RTX 4090"
+whichllm hardware --disk-path /mnt/models
+whichllm hardware --ignore-disk
 ```
+
+The disk flags apply here too: `--disk-path` measures that volume, and
+`--ignore-disk` reports the check as skipped. The panel names the volume it
+measured, and `--json` carries `disk_path` and `disk_ignored`.
 
 `whichllm hardware --json` prints the same `hardware` object as the ranking's
 JSON, with `ram_bandwidth_measured_gbps` filled in. Output flags belong after
@@ -602,8 +621,10 @@ only where the weights fit in GPU memory, on one card or split evenly over
 several, since vLLM and SGLang serve them from there. An MoE past one card's
 VRAM also counts when SGLang can page its experts in from RAM, which takes
 BF16, FP16, FP8, AWQ, GPTQ, NVFP4 or MXFP4 experts and room to pin every
-expert in RAM (about half the RAM under WSL). NVFP4
+expert in RAM (about half the RAM under WSL). NVFP4, MXFP4
 and FP8 checkpoints also need compute capability 8.0 or newer (Ampere), since
-vLLM serves them through its Marlin kernels there. An NVFP4 pick on a GPU
+vLLM serves them through its Marlin kernels there. SGLang is only considered
+for MXFP4 from compute capability 9.0, because it unpacks the experts to BF16
+on older GPUs. An NVFP4 pick on a GPU
 older than Blackwell carries a note that it runs through weight-only FP4
 kernels rather than native FP4.

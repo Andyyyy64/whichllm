@@ -6,11 +6,11 @@
   "evidence": "verified",
   "upstream": {
     "github": "ggml-org/llama.cpp",
-    "version": "1.1.1",
-    "released_at": "2026-12-04",
+    "version": "1.2.0",
+    "released_at": "2026-12-16",
     "status": "active"
   },
-  "checked_at": "2026-12-07",
+  "checked_at": "2026-12-22",
   "sources": [
     "https://github.com/ggml-org/llama.cpp/releases",
     "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
@@ -65,7 +65,8 @@
         "windows",
         "darwin"
       ],
-      "accel": "cpu"
+      "accel": "cpu",
+      "note": "Release archives for macOS are Apple silicon only since v1.2.0, so an Intel Mac needs a source build"
     }
   ],
   "gguf": {},

@@ -14,8 +14,11 @@ _GGUF_SPLIT_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.IGNORECASE)
 # DeepSeek V4.1's Engram table ships as its own GGUF next to the model, and
 # so does Qwen3.8-Flash-Next's n-gram table (agentionai's "-PLE-" file, or
 # a split part in an "ngram/" folder). A "-noPLE" build is the model.
+# llama.cpp looks for an MTP head under "mtp-<model>.gguf"; "MTP" later in the
+# name marks a whole model that has one.
 _AUXILIARY_GGUF_RE = re.compile(
-    r"mmproj|(?:^|[-_./])(?:dflash\d*|dspark|draft|engram|ngram|ple)(?:[-_./]|$)",
+    r"mmproj|(?:^|/)mtp-"
+    r"|(?:^|[-_./])(?:dflash\d*|dspark|draft|engram|ngram|ple)(?:[-_./]|$)",
     re.IGNORECASE,
 )
 # A file named as one without the lookup table (agentionai's "-noPLE" builds,
@@ -99,6 +102,23 @@ def holds_the_whole_model(size_bytes: int, quant: str, param_count: int) -> bool
     key = quant_table_key(quant, QUANT_BYTES_PER_WEIGHT)
     expected = param_count * QUANT_BYTES_PER_WEIGHT.get(key, DEFAULT_BYTES_PER_WEIGHT)
     return size_bytes >= expected * _MIN_SHARE_OF_QUANT
+
+
+def holds_no_whole_model(data: dict, param_count: int) -> bool:
+    """True when every GGUF's size is known and none could hold the model."""
+    sizes: dict[str, int] = {}
+    for sib in data.get("siblings") or []:
+        name = sib.get("rfilename", "")
+        if not name.endswith(".gguf"):
+            continue
+        size = _sibling_size(sib)
+        if size is None:
+            return False
+        stem = _GGUF_SPLIT_RE.sub("", name)
+        sizes[stem] = sizes.get(stem, 0) + size
+    return bool(sizes) and (
+        max(sizes.values()) * 8 < param_count * _MIN_BITS_PER_WEIGHT
+    )
 
 
 def _extract_gguf_variants(data: dict, param_count: int) -> list[GGUFVariant]:

@@ -8,6 +8,7 @@ import typer
 
 from whichllm.cli_shared import _format_fetch_error, _run_async, console
 from whichllm.cli_validation import (
+    _apply_disk_options,
     _apply_gpu_overrides,
     _apply_ram_bandwidth,
     _apply_memory_budgets,
@@ -16,6 +17,7 @@ from whichllm.cli_validation import (
     _resolve_evidence_mode,
     _resolve_fit_filter,
     _resolve_speed_filter,
+    _validate_disk_flags,
     _validate_gpu_flags,
     _validate_output_flags,
     _validate_profile,
@@ -115,22 +117,38 @@ def _print_data_source(catalog) -> None:
 _JSON_SUBCOMMANDS = frozenset({"engines", "hardware", "plan", "upgrade"})
 
 
-def _refuse_output_flag_before(
-    command: str, json_output: bool, markdown_output: bool
+def _refuse_flag_before_subcommand(
+    command: str,
+    *,
+    json_output: bool,
+    markdown_output: bool,
+    ignore_disk: bool,
+    disk_path: str | None,
 ) -> None:
-    """Stop on an output flag given before a subcommand.
+    """Stop on a flag given before a subcommand.
 
     Options before a command belong to the ranking, so the subcommand never sees
-    them. Silently ignoring --json there prints a panel to a script that
-    expects JSON.
+    them. Silently ignoring --json there prints a panel to a script that expects
+    JSON, and silently ignoring the disk flags leaves the subcommand measuring
+    the home volume: the exact bug the flags were added to fix.
     """
-    if not (json_output or markdown_output):
+    if json_output or markdown_output:
+        flag = "--json" if json_output else "--markdown"
+        if flag == "--json" and command in _JSON_SUBCOMMANDS:
+            message = f"{flag} goes after the command: whichllm {command} --json"
+        else:
+            message = f"whichllm {command} has no {flag} output"
+        console.print(f"[red]Error:[/] {message}")
+        raise typer.Exit(code=2)
+    if not ignore_disk and disk_path is None:
         return
-    flag = "--json" if json_output else "--markdown"
-    if flag == "--json" and command in _JSON_SUBCOMMANDS:
-        message = f"{flag} goes after the command: whichllm {command} --json"
+    flag = "--ignore-disk" if ignore_disk else "--disk-path"
+    if command == "hardware":
+        message = f"{flag} goes after the command: whichllm hardware {flag}"
+        if flag == "--disk-path":
+            message += " PATH"
     else:
-        message = f"whichllm {command} has no {flag} output"
+        message = f"whichllm {command} has no {flag}"
     console.print(f"[red]Error:[/] {message}")
     raise typer.Exit(code=2)
 
@@ -164,13 +182,22 @@ def main_command(
     lm_studio_path: list[Path] | None,
     live: bool = False,
     ram_bandwidth: float | None = None,
+    ignore_disk: bool = False,
+    disk_path: str | None = None,
 ) -> None:
     """Detect hardware and recommend the best local LLMs."""
     if ctx.invoked_subcommand is not None:
-        _refuse_output_flag_before(ctx.invoked_subcommand, json_output, markdown_output)
+        _refuse_flag_before_subcommand(
+            ctx.invoked_subcommand,
+            json_output=json_output,
+            markdown_output=markdown_output,
+            ignore_disk=ignore_disk,
+            disk_path=disk_path,
+        )
         return
 
     _validate_gpu_flags(cpu_only, gpu, vram, bandwidth, gpu_index, ram_bandwidth)
+    disk_path = _validate_disk_flags(ignore_disk, disk_path)
     _validate_output_flags(json_output, markdown_output)
     _validate_lmstudio_path_flags(lm_studio_path)
     _validate_ranking_flags(top, min_speed, min_params)
@@ -206,6 +233,7 @@ def main_command(
         task = progress.add_task("Detecting hardware...", total=None)
         hardware = detect_hardware()
         _apply_gpu_overrides(hardware, cpu_only, gpu, vram, bandwidth, gpu_index)
+        _apply_disk_options(hardware, ignore_disk=ignore_disk, disk_path=disk_path)
         _apply_ram_bandwidth(
             hardware, ram_bandwidth, gpu_bandwidth_set=bandwidth is not None
         )

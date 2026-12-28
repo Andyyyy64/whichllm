@@ -8,7 +8,7 @@
     "github": "ikawrakow/ik_llama.cpp",
     "status": "active"
   },
-  "checked_at": "2026-12-07",
+  "checked_at": "2026-12-22",
   "sources": [
     "https://github.com/ikawrakow/ik_llama.cpp",
     "https://github.com/ikawrakow/ik_llama.cpp/blob/main/ggml/include/ggml.h",
@@ -53,6 +53,9 @@
       "IQ2_KT",
       "IQ3_KT",
       "IQ4_KT",
+      "IQ3_NT",
+      "IQ4_NT",
+      "PQ2_0",
       "NVFP4_KS",
       "F8_E4M3_KS",
       "F8_E4M3_B128"
@@ -81,5 +84,5 @@
     "llama-server"
   ],
   "help_marker": "--run-time-repack",
-  "note": "Built from source or run from its Docker image. Its binaries share llama.cpp's names, and its own quants (IQ*_K, IQ*_KS, IQ*_KT and the repacked _R4/_R8 forms) do not load in mainline llama.cpp."
+  "note": "Built from source or run from its Docker image. Its binaries share llama.cpp's names, and its own quants (IQ*_K, IQ*_KS, IQ*_KT, IQ*_NT and the repacked _R4/_R8 forms) do not load in mainline llama.cpp."
 }

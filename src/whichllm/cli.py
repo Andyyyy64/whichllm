@@ -163,6 +163,17 @@ def main(
         "--ram-budget",
         help="RAM budget for offload: available | 8GB | 50%",
     ),
+    ignore_disk: bool = typer.Option(
+        False,
+        "--ignore-disk",
+        help="Skip the free-disk-space check; RAM and VRAM checks still apply",
+    ),
+    disk_path: Optional[str] = typer.Option(
+        None,
+        "--disk-path",
+        metavar="PATH",
+        help="Measure free space on the volume holding PATH instead of the home directory",
+    ),
     lm_studio_path: Optional[list[Path]] = typer.Option(
         None,
         "--lm-studio-path",
@@ -201,6 +212,8 @@ def main(
         gpu_index=gpu_index,
         vram_headroom=vram_headroom,
         ram_budget=ram_budget,
+        ignore_disk=ignore_disk,
+        disk_path=disk_path,
         lm_studio_path=lm_studio_path,
         live=live,
     )
@@ -466,6 +479,17 @@ def hardware(
         "--gpu-index",
         help="Detected GPU index to override when multiple GPUs are present",
     ),
+    ignore_disk: bool = typer.Option(
+        False,
+        "--ignore-disk",
+        help="Skip the free-disk-space check; RAM and VRAM checks still apply",
+    ),
+    disk_path: Optional[str] = typer.Option(
+        None,
+        "--disk-path",
+        metavar="PATH",
+        help="Measure free space on the volume holding PATH instead of the home directory",
+    ),
     json_output: bool = typer.Option(False, "--json", help="Output as JSON"),
 ):
     """Show detected hardware information only."""
@@ -477,6 +501,8 @@ def hardware(
         bandwidth=bandwidth,
         ram_bandwidth=ram_bandwidth,
         gpu_index=gpu_index,
+        ignore_disk=ignore_disk,
+        disk_path=disk_path,
     )
 
 

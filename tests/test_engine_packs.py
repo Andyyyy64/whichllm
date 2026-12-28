@@ -63,12 +63,30 @@ def test_strata_and_maya_carry_their_models():
     maya = {m.base for m in BY_ID["project-maya"].models}
 
     # Strata stopped running DeepSeek V4.1 Flash after 0.2.13.
-    assert strata == {"Qwen/Qwen3.8-Flash-Next", "Qwen/Qwen3.6-35B-A3B"}
+    assert strata == {
+        "Qwen/Qwen3.8-Flash-Next",
+        "ukisai/Swift1.5-Qwen3.8-Flash-Next",
+        "Qwen/Qwen3.6-35B-A3B",
+        "Qwen/Qwen4-35B-A3B",
+        "ornith-ai/Ornith-1.5-35B-A3B",
+        "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+        "tencent/Hy4-flash",
+        "inclusionAI/Ling-3.2-air",
+        "thinkingmachines/Inkling-2-Mini",
+        "meta-models/Muse-Glimmer-1.5-30B",
+    }
     assert maya == {
         "zai-org/GLM-5.3-Flash",
         "zai-org/GLM-5.3",
         "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "deepseek-ai/DeepSeek-V4.1-Flash-1214",
         "MiniMaxAI/MiniMax-M3.1-Flash",
+        "tencent/Hy4-flash",
+        "inclusionAI/Ling-3.2-air",
+        "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+        "thinkingmachines/Inkling-2-Mini",
+        "thinkingmachines/Inkling-2-Small",
+        "Qwen/Qwen4-35B-A3B",
     }
 
 
@@ -265,6 +283,14 @@ def test_maya_has_a_mac_build_for_glm_flash_and_minimax_only():
 _NAMED_PC_RE = re.compile(r"-(\d+)G(\d+)G-GGUF$")
 _PC_GPUS = (8, 12, 16, 24, 32)
 _PC_RAMS = (16, 32, 64, 96, 128)
+# Too large for the PC they are named for, which reads some experts from the SSD.
+_ABYSS_FROM_SSD = {
+    ("deepseek-v4.1-flash-1017", "132G"),
+    ("deepseek-v4.1-flash-1017", "139G"),
+    ("deepseek-v4.1-flash-1214", "132G"),
+    ("deepseek-v4.1-flash-1214", "139G"),
+    ("ornith-1.5-397b", "16G64G"),
+}
 
 
 def _abyss_packs_named_for_a_pc():
@@ -297,8 +323,7 @@ def test_an_abyss_pack_runs_on_the_pc_it_is_named_for(model, pack, gpu_gb, ram_g
 
     fit = pack_fit(pack, named)
 
-    # V4.1's experts do not fit the 32 GB + 96 GB PC its packs are named for.
-    assert fit.tier == ("ssd" if model == "deepseek-v4.1-flash-1017" else "memory")
+    assert fit.tier == ("ssd" if (model, pack.id) in _ABYSS_FROM_SSD else "memory")
     assert pack_fit(pack, less_gpu).tier != "memory"
     assert pack_fit(pack, less_ram).tier != "memory"
 
@@ -315,7 +340,7 @@ def test_a_16_gb_gpu_with_64_gb_gets_the_16g64g_pack_not_the_24g64g():
     )
     assert pack_fit(_pack("abyss", "ornith-1.5-122b", "24G64G"), pc).tier is None
     fitting = [o for o in pack_options([BY_ID["abyss"]], pc) if o.fit.runs]
-    assert len(fitting) == 6
+    assert len(fitting) == 7
 
 
 def test_abyss_names_the_setup_a_v41_pack_was_measured_on():
@@ -393,3 +418,38 @@ def test_the_engines_table_counts_the_packs_that_fit():
     )
     assert strata.runs
     assert strata.reason.endswith(f" of {total} packs fit")
+
+
+@pytest.mark.parametrize("engine", ["abyss", "ds4", "project-maya", "strata"])
+def test_a_pack_in_an_engines_own_format_has_a_known_quality_rating(engine):
+    from whichllm.constants import QUANT_QUALITY_PENALTY
+    from whichllm.models.gguf import quant_table_key
+
+    for model in BY_ID[engine].models:
+        for pack in model.packs:
+            key = quant_table_key(pack.quant, QUANT_QUALITY_PENALTY)
+            assert key in QUANT_QUALITY_PENALTY, (model.id, pack.id)
+
+
+def test_no_note_says_a_model_with_packs_has_none():
+    for card in BY_ID.values():
+        assert "have no packs here yet" not in (card.note or ""), card.id
+
+
+@pytest.mark.parametrize(
+    ("vram_gb", "ram_gb", "tier"), [(8, 32, "ssd"), (10, 32, "memory"), (6, 64, None)]
+)
+def test_mistral_5_nano_reads_experts_from_the_ssd_on_an_8_gb_gpu(
+    vram_gb, ram_gb, tier
+):
+    pack = _pack("strata", "mistral-5-nano", "compact")
+
+    assert pack_fit(pack, _machine(vram_gb=vram_gb, ram_gb=ram_gb)).tier == tier
+
+
+def test_inkling_2_small_needs_all_of_its_memory():
+    pack = _pack("project-maya", "inkling-2-small", "inkling-2-small-iq1_s-mix")
+
+    # Its engine reads nothing from the SSD.
+    assert pack_fit(pack, _machine(vram_gb=24, ram_gb=64)).tier is None
+    assert pack_fit(pack, _machine(vram_gb=24, ram_gb=128)).tier == "memory"

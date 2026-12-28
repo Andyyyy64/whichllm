@@ -6,16 +6,18 @@
   "evidence": "documented",
   "upstream": {
     "github": "zephel01/Abyss",
-    "version": "1.3.129",
-    "released_at": "2026-11-10",
+    "version": "1.3.288",
+    "released_at": "2026-12-22",
     "status": "active",
     "track": "minor"
   },
-  "checked_at": "2026-11-10",
+  "checked_at": "2026-12-22",
   "sources": [
     "https://github.com/zephel01/Abyss/blob/main/README.md",
     "https://github.com/zephel01/Abyss/blob/main/docs/MODELS.md",
     "https://github.com/zephel01/Abyss/blob/main/docs/MANUAL.md",
+    "https://github.com/zephel01/Abyss/blob/main/docs/WINDOWS.md",
+    "https://github.com/zephel01/Abyss/blob/main/docs/DGX-SPARK.md",
     "https://github.com/zephel01/Abyss/blob/main/docs/maya/README.md",
     "https://huggingface.co/zephel01/Qwen3.8-Flash-Next-E448-IQ2_M-12G32G-GGUF",
     "https://huggingface.co/zephel01/Qwen3.8-Flash-Next-IQ3_M-16G64G-GGUF",
@@ -29,14 +31,21 @@
     "https://huggingface.co/zephel01/DeepSeek-V4-Flash-0731-IQ2_M-32G96G-GGUF",
     "https://huggingface.co/zephel01/DeepSeek-V4.1-Flash-1017-IQ2_XXS-32G96G-GGUF",
     "https://huggingface.co/zephel01/GLM-5.3-Flash-IQ2_XS-32G96G-GGUF",
-    "https://huggingface.co/zephel01/GLM-5.3-Flash-IQ3_XXS-32G128G-GGUF"
+    "https://huggingface.co/zephel01/GLM-5.3-Flash-IQ3_XXS-32G128G-GGUF",
+    "https://huggingface.co/zephel01/Ornith-1.5-397B-IQ2_XXS-16G64G-GGUF",
+    "https://huggingface.co/zephel01/DeepSeek-V4.1-Flash-1214-IQ2_XXS-32G96G-GGUF",
+    "https://huggingface.co/zephel01/Hydra-1-Flash-IQ2_XXS-32G96G-GGUF",
+    "https://huggingface.co/zephel01/Hy4-flash-32G96G-GGUF",
+    "https://huggingface.co/zephel01/Xing4.1-Preview-32G96G-GGUF",
+    "https://huggingface.co/zephel01/MemT-1.0-Flash-32G96G-GGUF",
+    "https://huggingface.co/zephel01/NemoChonk-Nano-95B-A7B-Preview-GGUF"
   ],
   "platforms": [
     {
       "os": ["linux"],
       "accel": "cuda",
       "min_compute_capability": "7.0",
-      "note": "RTX 5090 and RTX 3090 measured, builds with CUDA 13; a V100 builds with CUDA 12 and has not been run; DGX Spark is in beta"
+      "note": "RTX 5090, RTX 3090 and DGX Spark measured, builds with CUDA 13; a V100 builds with CUDA 12.9 and has run in a user's report"
     },
     {
       "os": ["windows"],
@@ -47,7 +56,7 @@
     {
       "os": ["linux", "windows"],
       "accel": "rocm",
-      "note": "experimental; Radeon AI PRO R9700 and Radeon 8060S run, RX 7900 XT and RX 9070 XT in users' reports"
+      "note": "experimental; Radeon AI PRO R9700 and Radeon 8060S run, RX 7900 XT, RX 9070 XT and RX 9060 XT in users' reports"
     }
   ],
   "wsl": false,
@@ -128,6 +137,16 @@
       "base": "ornith-ai/Ornith-1.5-397B",
       "packs": [
         {
+          "id": "16G64G",
+          "name": "zephel01 IQ2_XXS 16G64G",
+          "repo": "zephel01/Ornith-1.5-397B-IQ2_XXS-16G64G-GGUF",
+          "quant": "IQ2_XXS",
+          "launch": "./setup-deepseek.sh --model ornith --quant 16G64G",
+          "docs_speed": {"tok_per_sec": 9.1, "hardware": "RTX 5090 limited to 16 GB, 44 GB RAM tier, 128K context, with its NextN drafter"},
+          "requires": {"disk_gb": 110.6, "ssd": {"ram_gb": 64, "vram_gb": 16}, "nvme": true},
+          "note": "About half of the experts do not fit the PC it targets and are read from the SSD."
+        },
+        {
           "id": "32G128G",
           "name": "zephel01 IQ2_XXS 32G128G",
           "repo": "zephel01/Ornith-1.5-397B-IQ2_XXS-32G128G-GGUF",
@@ -200,6 +219,32 @@
       ]
     },
     {
+      "id": "deepseek-v4.1-flash-1214",
+      "name": "DeepSeek-V4.1-Flash-1214",
+      "base": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "note": "Beta. Sizes include the 135 GB Engram table, read a few rows a token from the SSD.",
+      "packs": [
+        {
+          "id": "132G",
+          "name": "zephel01 IQ2_XXS 32G96G, 132G",
+          "repo": "zephel01/DeepSeek-V4.1-Flash-1214-IQ2_XXS-32G96G-GGUF",
+          "quant": "IQ2_XXS",
+          "launch": "./setup-deepseek.sh --model v41-1214",
+          "docs_speed": {"tok_per_sec": 41, "hardware": "RTX 5090 32 GB, 121 GB RAM, the low end of 41 to 60"},
+          "requires": {"disk_gb": 275.8, "ssd": {"ram_gb": 96, "vram_gb": 32}, "nvme": true}
+        },
+        {
+          "id": "139G",
+          "name": "zephel01 IQ2_XXS 32G96G, 139G",
+          "repo": "zephel01/DeepSeek-V4.1-Flash-1214-IQ2_XXS-32G96G-GGUF",
+          "quant": "IQ2_XXS",
+          "launch": "./setup-deepseek.sh --model v41-1214 --quant 139G",
+          "docs_speed": {"tok_per_sec": 35, "hardware": "RTX 5090 32 GB, 121 GB RAM, the low end of 35 to 58"},
+          "requires": {"disk_gb": 283.0, "ssd": {"ram_gb": 96, "vram_gb": 32}, "nvme": true}
+        }
+      ]
+    },
+    {
       "id": "deepseek-v4.1-flash-1017",
       "name": "DeepSeek-V4.1-Flash-1017",
       "base": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -237,7 +282,7 @@
           "repo": "zephel01/GLM-5.3-Flash-IQ2_XS-32G96G-GGUF",
           "quant": "IQ2_XS",
           "launch": "./setup-deepseek.sh --model glm",
-          "docs_speed": {"tok_per_sec": 75.7, "hardware": "RTX 5090 32 GB, 60 GB RAM tier"},
+          "docs_speed": {"tok_per_sec": 47.4, "hardware": "RTX 5090 32 GB, 60 GB RAM tier, no drafter"},
           "requires": {"disk_gb": 94.1, "memory_gb": 128, "nvme": true}
         },
         {
@@ -246,11 +291,122 @@
           "repo": "zephel01/GLM-5.3-Flash-IQ3_XXS-32G128G-GGUF",
           "quant": "IQ3_XXS",
           "launch": "./setup-deepseek.sh --model glm --quant 32G128G",
+          "docs_speed": {"tok_per_sec": 34.6, "hardware": "RTX 5090 32 GB, 123 GB RAM, no drafter"},
           "requires": {"disk_gb": 127.9, "memory_gb": 160, "ssd": {"ram_gb": 96, "vram_gb": 32}, "nvme": true},
-          "note": "Not measured with 128 GB of RAM, where the docs estimate 40 to 45 tok/s. With 96 GB it waits for the SSD and the docs measured 23.2 tok/s."
+          "note": "With a 60 GB RAM tier, as on a 96 GB PC, it waits for the SSD and the docs measured 19.0 tok/s."
+        }
+      ]
+    },
+    {
+      "id": "hydra-1-flash",
+      "name": "Hydra-1-Flash",
+      "base": "perplexity-ai/hydra-1-flash",
+      "note": "Beta.",
+      "packs": [
+        {
+          "id": "32G96G",
+          "name": "zephel01 IQ2_XXS 32G96G",
+          "repo": "zephel01/Hydra-1-Flash-IQ2_XXS-32G96G-GGUF",
+          "quant": "IQ2_XXS",
+          "launch": "./setup-deepseek.sh --model hydra",
+          "docs_speed": {"tok_per_sec": 51.9, "hardware": "RTX 5090 32 GB, 60 GB RAM tier, 8K prompt"},
+          "requires": {"disk_gb": 96.5, "memory_gb": 128, "nvme": true}
+        }
+      ]
+    },
+    {
+      "id": "hy4-flash",
+      "name": "Hy4-Flash",
+      "base": "tencent/Hy4-flash",
+      "platforms": [
+        {"os": ["linux", "windows"], "accel": "cuda", "min_compute_capability": "7.0"}
+      ],
+      "note": "Beta, on one NVIDIA GPU.",
+      "packs": [
+        {
+          "id": "32G96G",
+          "name": "zephel01 32G96G",
+          "repo": "zephel01/Hy4-flash-32G96G-GGUF",
+          "quant": "IQ2_XXS",
+          "launch": "./setup-deepseek.sh --model hy4",
+          "docs_speed": {"tok_per_sec": 52.2, "hardware": "RTX 5090 32 GB, 60 GB RAM tier"},
+          "requires": {"disk_gb": 92.9, "memory_gb": 128, "nvme": true},
+          "note": "18 layers have Q3_K experts, the rest IQ2_XXS."
+        }
+      ]
+    },
+    {
+      "id": "xing4.1-preview",
+      "name": "Xing4.1-Preview",
+      "base": "XingChen-AGI/Xing4.1-Preview",
+      "platforms": [
+        {"os": ["linux", "windows"], "accel": "cuda", "min_compute_capability": "7.0"}
+      ],
+      "note": "Beta, on one NVIDIA GPU. Text only, 32K context and no tool calls yet.",
+      "packs": [
+        {
+          "id": "32G96G",
+          "name": "zephel01 IQ2_XS 32G96G",
+          "repo": "zephel01/Xing4.1-Preview-32G96G-GGUF",
+          "quant": "IQ2_XS",
+          "launch": "./setup-deepseek.sh --model xing41",
+          "docs_speed": {"tok_per_sec": 30.8, "hardware": "RTX 5090 32 GB, 60 GB RAM tier, 4K prompt"},
+          "requires": {"disk_gb": 91.9, "memory_gb": 128, "nvme": true}
+        }
+      ]
+    },
+    {
+      "id": "memt-1.0-flash",
+      "name": "MemT-1.0-Flash",
+      "base": "MemTensor/MemT-1.0-Flash",
+      "platforms": [
+        {"os": ["linux", "windows"], "accel": "cuda", "min_compute_capability": "7.0"}
+      ],
+      "note": "Beta, on one NVIDIA GPU.",
+      "packs": [
+        {
+          "id": "32G96G",
+          "name": "zephel01 32G96G",
+          "repo": "zephel01/MemT-1.0-Flash-32G96G-GGUF",
+          "quant": "IQ2_M",
+          "launch": "./setup-deepseek.sh --model memt-flash",
+          "docs_speed": {"tok_per_sec": 77.5, "hardware": "RTX 5090 32 GB, 123 GB RAM, with its memory feature off"},
+          "requires": {"disk_gb": 106.1, "memory_gb": 128, "nvme": true},
+          "note": "A 9.3 GB overlay on the DeepSeek V4 Flash 0731 32G96G files, which the setup also downloads."
+        }
+      ]
+    },
+    {
+      "id": "mistral-5-nano",
+      "name": "Mistral 5 Nano",
+      "base": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+      "platforms": [
+        {"os": ["linux", "windows"], "accel": "cuda", "min_compute_capability": "7.0"}
+      ],
+      "note": "Beta, on one NVIDIA GPU.",
+      "packs": [
+        {
+          "id": "Q6_K-MXFP4",
+          "name": "zephel01 Q6_K-MXFP4",
+          "repo": "zephel01/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+          "quant": "MXFP4",
+          "launch": "./setup-deepseek.sh --model nemochonk-nano-q6",
+          "docs_speed": {"tok_per_sec": 168, "hardware": "RTX 5090 32 GB, 121 GB RAM, 60 GB RAM tier, 128K context, no drafter"},
+          "requires": {"disk_gb": 54.2, "vram_gb": 32, "ram_gb": 64},
+          "note": "The file the docs recommend."
+        },
+        {
+          "id": "Q4_K-MXFP4",
+          "name": "zephel01 Q4_K-MXFP4",
+          "repo": "zephel01/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+          "quant": "MXFP4",
+          "launch": "./setup-deepseek.sh --model nemochonk-nano-q4",
+          "docs_speed": {"tok_per_sec": 180, "hardware": "RTX 5090 32 GB, 121 GB RAM, 60 GB RAM tier, 128K context, no drafter"},
+          "requires": {"disk_gb": 53.4, "vram_gb": 32, "ram_gb": 64},
+          "note": "A little faster and further from the original."
         }
       ]
     }
   ],
-  "note": "A fork of Project Maya that adds DeepSeek V4 and V4.1, Qwen3.8-Flash-Next and Ornith. Each pack is named for the PC it targets, such as 16G64G for a 16 GB GPU with 64 GB of RAM, and memory_gb is that GPU and RAM together. The author measures such a PC with a memory limit under its RAM, 28, 58, 84 and 123 GB for 32, 64, 96 and 128 GB, and the speeds name that limit. The speeds are the author's, on a Ryzen AI Max+ 395 whose RAM is about three times as fast as a usual DDR5 desktop's, so expect less on one. It also loads other GGUFs of these models, packed by hand. Patch releases come several times a day."
+  "note": "A fork of Project Maya that adds DeepSeek V4 and V4.1, Qwen3.8-Flash-Next, Qwen4 and Ornith. The packs here are the author's own files. It also sets up other makers' files, of Ling-3.2-air, Laguna-S-2.1 and Qwen4-35B-A3B among others, which have no packs here. Each pack is named for the PC it targets, such as 16G64G for a 16 GB GPU with 64 GB of RAM, and memory_gb is that GPU and RAM together. The author measures such a PC with a memory limit under its RAM, 28, 58, 84 and 123 GB for 32, 64, 96 and 128 GB, and the speeds name that limit. The speeds are the author's, on a Ryzen AI Max+ 395 whose RAM is about three times as fast as a usual DDR5 desktop's, so expect less on one. It also loads other GGUFs of these models, packed by hand. Patch releases come several times a day."
 }
