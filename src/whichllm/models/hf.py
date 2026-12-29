@@ -98,6 +98,7 @@ _FRONTIER_MODEL_IDS = (
     "zai-org/GLM-4.5-Air",
     # Open-weight mid-size frontier
     "Qwen/Qwen4-35B-A3B",
+    "Qwen/Qwen3.8-Flash-Next",
     "Qwen/Qwen3.8-27B",
     "Qwen/Qwen3.6-27B",
     "Qwen/Qwen3.6-35B-A3B",
@@ -315,6 +316,35 @@ async def fetch_model_by_id(model_id: str) -> ModelInfo | None:
         )
         resp.raise_for_status()
         return _parse_model(resp.json())
+
+
+async def fetch_models_by_id(model_ids: list[str]) -> list[ModelInfo]:
+    """Fetch the given repositories, leaving out those that cannot be read."""
+    if not model_ids:
+        return []
+    semaphore = asyncio.Semaphore(_DETAIL_CONCURRENCY)
+    async with httpx.AsyncClient(
+        timeout=30.0,
+        follow_redirects=True,
+        headers=_hf_headers(),
+    ) as client:
+
+        async def detail(model_id: str) -> ModelInfo | None:
+            async with semaphore:
+                try:
+                    resp = await get_with_retries(
+                        client,
+                        _hf_api_url(f"models/{model_id}"),
+                        params={"expand[]": _MODEL_DETAIL_EXPANDS},
+                    )
+                    resp.raise_for_status()
+                    return parse_catalog_model(resp.json())
+                except (httpx.HTTPError, ValueError) as e:
+                    logger.debug(f"Fetch failed for {model_id}: {e}")
+                    return None
+
+        found = await asyncio.gather(*(detail(model_id) for model_id in model_ids))
+    return [model for model in found if model is not None]
 
 
 async def fetch_models(

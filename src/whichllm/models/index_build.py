@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -9,7 +10,11 @@ from whichllm.models.benchmark_fetch import fetch_benchmark_data
 from whichllm.models.fetcher import ModelFetchReport, fetch_models, models_to_dicts
 from whichllm.models.file_sizes import fill_file_sizes, is_quantized_checkpoint
 from whichllm.models.grouper import group_models
-from whichllm.models.hf import _FRONTIER_MODEL_IDS, fetch_model_published_at
+from whichllm.models.hf import (
+    _FRONTIER_MODEL_IDS,
+    fetch_model_published_at,
+    fetch_models_by_id,
+)
 from whichllm.models.index_format import INDEX_SCHEMA_VERSION, structure_problems
 from whichllm.models.shape_fetch import fetch_family_shapes
 
@@ -35,6 +40,30 @@ _AA_INDEX_SOURCE = "Artificial Analysis Intelligence Index"
 RECENT_DAYS = 45
 RECENT_MIN_DOWNLOADS = 5_000
 
+# Requests one build spends on scored base models the Hub's lists left out.
+MAX_BASE_REQUESTS = 60
+
+
+def missing_scored_bases(models: list, scores: dict[str, float]) -> list[str]:
+    """Scored base models of the catalog's uploads that it does not hold itself.
+
+    The Hub's lists stop at the 300 most downloaded, recent or trending
+    repositories, so a model can drop off them while its uploads stay.
+    Qwen3.8-Flash-Next did, and the uploads left behind rank lower than the
+    model itself, because they inherit its score at a discount. The bases with
+    the most uploads come first.
+    """
+    present = {model.id.lower() for model in models}
+    scored = {model_id.lower() for model_id in scores}
+    uploads: Counter[str] = Counter()
+    spelling: dict[str, str] = {}
+    for model in models:
+        base = model.base_model
+        if base and base.lower() in scored and base.lower() not in present:
+            uploads[base.lower()] += 1
+            spelling.setdefault(base.lower(), base)
+    return [spelling[key] for key, _ in uploads.most_common(MAX_BASE_REQUESTS)]
+
 
 async def build_index(
     *,
@@ -55,6 +84,17 @@ async def build_index(
     models = await fetch_models(include_vision=True, report=report)
     benchmarks = await fetch_benchmark_data(m.id for m in models)
     scores = benchmarks.general
+
+    # A base that cannot be read stays out and does not hold back the build.
+    # The Hub answers an old name with the repository's current one, which the
+    # catalog may hold already.
+    seen = {m.id.lower() for m in models}
+    listed = len(models)
+    for base in await fetch_models_by_id(missing_scored_bases(models, scores)):
+        if base.id.lower() not in seen:
+            seen.add(base.id.lower())
+            models.append(base)
+    bases_added = len(models) - listed
 
     group_models(models)  # assigns the family ids shapes are shared within
     families = list(dict.fromkeys(m.family_id for m in models))
@@ -105,6 +145,7 @@ async def build_index(
                 "dropped": sizes.dropped,
             },
             "frontier_failed": len(report.failed),
+            "bases_added": bases_added,
             "task_scores": {p: len(s) for p, s in sorted(benchmarks.tasks.items())},
         },
         "models": model_dicts,
