@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 
 import typer
 
@@ -59,19 +60,28 @@ def upgrade_command(
     profile = _validate_profile(profile)
     _validate_ranking_flags(top, None, None)
 
-    with Progress(
-        SpinnerColumn(),
-        TextColumn("[progress.description]{task.description}"),
-        console=console,
-        transient=True,
-    ) as progress:
-        task = progress.add_task("Detecting hardware...", total=None)
+    # The spinner writes to stdout, where the JSON goes.
+    spinner = (
+        nullcontext()
+        if json_output
+        else Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+            transient=True,
+        )
+    )
+    with spinner as progress:
+        task = (
+            progress.add_task("Detecting hardware...", total=None) if progress else None
+        )
         current_hw = detect_hardware()
         if cpu_only:
             current_hw.gpus = []
         apply_default_budgets(current_hw)
 
-        progress.update(task, description="Loading models...")
+        if progress:
+            progress.update(task, description="Loading models...")
         catalog = load_index(refresh=refresh)
         cached_data = None if refresh or catalog is not None else load_cache()
         if catalog is not None:
@@ -79,7 +89,8 @@ def upgrade_command(
         elif cached_data is not None:
             models = dicts_to_models(cached_data)
         else:
-            progress.update(task, description="Fetching models from HuggingFace...")
+            if progress:
+                progress.update(task, description="Fetching models from HuggingFace...")
             try:
                 report = ModelFetchReport()
                 models = _run_async(fetch_models(include_vision=False, report=report))
@@ -90,7 +101,8 @@ def upgrade_command(
                 )
                 raise typer.Exit(code=1)
 
-        progress.update(task, description="Loading benchmark data...")
+        if progress:
+            progress.update(task, description="Loading benchmark data...")
         if catalog is not None:
             bench_scores = catalog.benchmark_scores
             task_scores = catalog.task_scores
@@ -122,16 +134,19 @@ def upgrade_command(
                 profile=profile,
             )
 
-        progress.update(task, description="Ranking current hardware...")
+        if progress:
+            progress.update(task, description="Ranking current hardware...")
         current_results = _rank_for(current_hw)
 
         target_results: list[tuple[str, HardwareInfo, list]] = []
         for raw_name in target_gpus:
-            progress.update(task, description=f"Ranking {raw_name}...")
+            if progress:
+                progress.update(task, description=f"Ranking {raw_name}...")
             try:
                 synthetic = create_synthetic_gpu(raw_name)
             except ValueError as e:
-                console.print(f"[yellow]Skipping {raw_name}:[/] {e}")
+                if not json_output:
+                    console.print(f"[yellow]Skipping {raw_name}:[/] {e}")
                 continue
             sim_hw = apply_default_budgets(
                 replace(current_hw, gpus=[synthetic], budget_notes=[])

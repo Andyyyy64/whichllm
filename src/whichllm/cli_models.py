@@ -145,7 +145,7 @@ def _extra_name_tokens(model_id: str, terms: list[str]) -> int:
     )
 
 
-def _search_model(models: list, model_name: str):
+def _search_model(models: list, model_name: str, *, quiet: bool = False):
     """Search for a model by name/ID. Returns single model or exits."""
     query_lower = model_name.lower()
     terms = query_lower.split()
@@ -210,7 +210,7 @@ def _search_model(models: list, model_name: str):
 
     matches.sort(key=_sort_key)
     model = matches[0]
-    if len(matches) > 1:
+    if len(matches) > 1 and not quiet:
         console.print(f"[dim]Found {len(matches)} matches, using: {model.id}[/]")
     return model
 
