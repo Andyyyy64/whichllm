@@ -20,7 +20,7 @@ from whichllm.engine.ranking_filters import (
 from whichllm.engine.ranking_score import _compute_quality_score, _family_selection_key
 from whichllm.engine.ranking_variants import _iter_candidate_variants
 from whichllm.engine.types import CompatibilityResult
-from whichllm.engines.availability import runs_format
+from whichllm.engines.availability import availability, runs_format
 from whichllm.engines.cards import load_cards
 from whichllm.hardware.types import HardwareInfo
 from whichllm.models.benchmark import (
@@ -147,7 +147,7 @@ def _paged_formats(hardware: HardwareInfo) -> frozenset[str]:
     return frozenset(
         weights
         for card in load_cards()
-        if card.paged_experts
+        if card.paged_experts and availability(card, hardware).runs
         for weights in card.paged_experts.formats
         if runs_format(card, weights, hardware)
     )

@@ -126,6 +126,14 @@ def test_mxfp4_gets_no_paged_experts_before_hopper():
     assert _ranked([awq], _hardware(16, capability=(8, 9)))[0].engine == "sglang"
 
 
+def test_paged_experts_require_an_available_engine():
+    awq = _moe("Qwen/Qwen3-30B-A3B-GPTQ-Int4")
+    assert _ranked([awq], _hardware(16, capability=(7, 5)))[0].engine == "sglang"
+    assert _ranked([awq], _hardware(16, capability=(7, 0))) == []
+    assert _ranked([awq], _hardware(16, capability=(6, 1))) == []
+    assert _ranked([awq], _hardware(16, capability=None)) == []
+
+
 def test_mlx_weights_and_gguf_rows_get_no_gpu_server():
     mlx = _row(_model("mlx-community/Qwen3-8B-4bit", tags=("mlx",)))
     assert engines_for(mlx, _hardware(), load_cards()) == []
