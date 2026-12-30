@@ -67,6 +67,28 @@ def _vram_gb(gpu: GPUInfo) -> float:
     return _sold_as(gpu.vram_bytes, _VRAM_SIZES)
 
 
+def _own_gb(gpu: GPUInfo) -> float:
+    """The memory a GPU has on top of the system RAM."""
+    if not _unified(gpu):
+        return _vram_gb(gpu)
+    # The BIOS carves an APU's own part out of the RAM the system sees. The GTT,
+    # the rest of what its GPU can use, is in that RAM.
+    return max(0, gpu.vram_bytes - gpu.gtt_bytes) / _GiB if gpu.gtt_bytes else 0.0
+
+
+def _shared_need_gb(need: Requires, hardware: HardwareInfo) -> float | None:
+    """What the pack takes when its GPU and RAM figures come from one memory.
+
+    None when the pack gives a figure for both together, or when a GPU with
+    memory of its own is large enough for the pack.
+    """
+    if need.vram_gb is None or need.ram_gb is None or need.memory_gb is not None:
+        return None
+    if any(_vram_gb(gpu) >= need.vram_gb for gpu in hardware.gpus if not _unified(gpu)):
+        return None
+    return need.vram_gb + need.ram_gb
+
+
 def _ram_gb(hardware: HardwareInfo) -> float:
     ram = _sold_as(hardware.ram_bytes, _RAM_SIZES)
     if hardware.ram_budget_bytes is not None:
@@ -124,24 +146,45 @@ def pack_fit(pack: Pack, hardware: HardwareInfo) -> PackFit:
         where = f"the largest here has {_have(largest)}" if largest else "none here"
         return PackFit(None, f"needs a GPU with {_gb(need.vram_gb)}, {where}")
     ram = _ram_gb(hardware)
-    # A GPU that shares the system RAM adds nothing to the pool.
-    pool = ram + sum(_vram_gb(g) for g in hardware.gpus if not _unified(g))
+    pool = ram + sum(_own_gb(gpu) for gpu in hardware.gpus)
+    shared = _shared_need_gb(need, hardware)
+    on_mac = any(gpu.vendor == "apple" for gpu in hardware.gpus)
     holds = []
-    if need.ram_gb is not None:
-        holds.append(ram >= need.ram_gb)
-    if need.memory_gb is not None:
-        holds.append(pool >= need.memory_gb)
+    if on_mac and need.mac_gb is not None:
+        holds.append(ram >= need.mac_gb)
+    else:
+        if need.ram_gb is not None:
+            holds.append(ram >= need.ram_gb)
+        if need.memory_gb is not None:
+            holds.append(pool >= need.memory_gb)
+        if shared is not None:
+            holds.append(pool >= shared)
     if holds and all(holds):
         return PackFit("memory")
-    if (
-        need.ssd_ram_gb is not None
-        and ram >= need.ssd_ram_gb
-        and largest >= (need.ssd_vram_gb or 0)
-    ):
+    if on_mac and need.ssd_mac_gb is not None:
+        from_ssd = ram >= need.ssd_mac_gb
+    else:
+        from_ssd = (
+            need.ssd_ram_gb is not None
+            and ram >= need.ssd_ram_gb
+            and largest >= (need.ssd_vram_gb or 0)
+        )
+    if from_ssd:
         reason = "reads the experts that do not fit from the SSD, much slower"
         if need.nvme:
             reason += " (an NVMe drive)"
         return PackFit("ssd", reason)
+    if on_mac and need.mac_gb is not None:
+        least = need.ssd_mac_gb or need.mac_gb
+        return PackFit(
+            None, f"needs a Mac with {_gb(least)}, this one has {_have(ram)}"
+        )
+    if shared is not None and pool < shared:
+        return PackFit(
+            None,
+            f"needs {_gb(shared)} of memory shared with the GPU, this machine has "
+            f"{_have(pool)}",
+        )
     return PackFit(None, _short_of(need, ram))
 
 

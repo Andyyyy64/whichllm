@@ -78,9 +78,12 @@ _PACK_KEYS = frozenset(
 )  # fmt: skip
 _DOCS_SPEED_KEYS = frozenset({"tok_per_sec", "hardware"})
 _REQUIRES_KEYS = frozenset(
-    {"disk_gb", "vram_gb", "ram_gb", "memory_gb", "ssd", "nvme", "unified_memory"}
-)
-_SSD_KEYS = frozenset({"ram_gb", "vram_gb"})
+    {
+        "disk_gb", "vram_gb", "ram_gb", "memory_gb", "mac_gb", "ssd", "nvme",
+        "unified_memory",
+    }
+)  # fmt: skip
+_SSD_KEYS = frozenset({"ram_gb", "vram_gb", "mac_gb"})
 
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _CC_RE = re.compile(r"(\d+)\.(\d+)")
@@ -124,8 +127,13 @@ class Requires:
     vram_gb: float | None = None  # the smallest GPU the pack runs on
     ram_gb: float | None = None
     memory_gb: float | None = None
+    # The smallest Mac that keeps the pack in memory, by its whole memory. macOS
+    # and Metal's limit on the GPU's share are allowed for, so on a Mac this
+    # replaces ram_gb and memory_gb. ssd_mac_gb does the same for the SSD figures.
+    mac_gb: float | None = None
     ssd_ram_gb: float | None = None
     ssd_vram_gb: float | None = None
+    ssd_mac_gb: float | None = None
     nvme: bool = False  # the docs ask for an NVMe drive
     # Runs only where the GPU shares system RAM (a Mac, DGX Spark, Strix Halo),
     # so RAM and VRAM are one pool and a discrete GPU's RAM does not count.
@@ -404,8 +412,10 @@ def _requires(raw, path: Path, where: str) -> Requires:
         vram_gb=_gb(raw, "vram_gb", path, where),
         ram_gb=_gb(raw, "ram_gb", path, where),
         memory_gb=_gb(raw, "memory_gb", path, where),
+        mac_gb=_gb(raw, "mac_gb", path, where),
         ssd_ram_gb=_gb(ssd, "ram_gb", path, where),
         ssd_vram_gb=_gb(ssd, "vram_gb", path, where),
+        ssd_mac_gb=_gb(ssd, "mac_gb", path, where),
         nvme=bool(raw.get("nvme", False)),
         unified_memory=bool(raw.get("unified_memory", False)),
     )
