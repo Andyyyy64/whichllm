@@ -34,8 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - An APU next to a card with VRAM of its own no longer takes the fit over.
   Counting the GTT made the APU the larger pool, so on a laptop with an
   RTX 4060 every model was placed and timed on the Radeon iGPU and the
-  card was ignored. The APU is left out of the fit when its carve-out is
-  smaller than the card's VRAM and the card's memory is faster, so Strix
+  card was ignored. The APU is left out of the fit when its carve-out is no
+  larger than the card's VRAM and the card's memory is faster, so Strix
   Halo still keeps the fit next to a GT 1030. (#353)
 
 ## [0.6.11] - 2026-12-24

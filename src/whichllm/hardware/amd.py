@@ -75,8 +75,8 @@ def apus_yield_to_dedicated_gpus(gpus: list[GPUInfo]) -> None:
     such an APU goes back to no memory of its own, which keeps it out of the
     fit as it was before its GTT was read.
 
-    The APU gives way when its carve-out is smaller than the card's VRAM and
-    the card's memory is faster. A raised carve-out of 2 or 4 GB still gives
+    The APU gives way when its carve-out is no larger than the card's VRAM and
+    the card's memory is faster. A raised carve-out of 2, 4 or 8 GB still gives
     way to an 8 GB card, while Strix Halo keeps the fit next to a GT 1030 and
     gives way to an RTX 4090. A card with no known bandwidth counts as faster.
     """
@@ -87,7 +87,7 @@ def apus_yield_to_dedicated_gpus(gpus: list[GPUInfo]) -> None:
         carve_out = gpu.vram_bytes - gpu.gtt_bytes
         bandwidth = gpu.memory_bandwidth_gbps or 0
         if any(
-            carve_out < card.vram_bytes
+            carve_out <= card.vram_bytes
             and (card.memory_bandwidth_gbps or float("inf")) > bandwidth
             for card in cards
         ):

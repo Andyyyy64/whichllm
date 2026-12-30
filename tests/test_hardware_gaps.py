@@ -132,12 +132,12 @@ def test_apu_with_a_real_carve_out_stays_beside_a_dedicated_card(monkeypatch):
     assert hardware.gpus[1].vram_bytes == 64 * _GiB + 15 * _GiB
 
 
-@pytest.mark.parametrize("carve_out_gb", [2, 4])
-def test_apu_with_a_raised_carve_out_still_gives_way_to_a_larger_card(
+@pytest.mark.parametrize("carve_out_gb", [2, 4, 8])
+def test_apu_with_a_raised_carve_out_still_gives_way_to_the_card(
     monkeypatch, carve_out_gb
 ):
-    """A carve-out raised in the BIOS is still smaller than the RTX 4060's
-    8 GB, and with its GTT the APU would be a 17 or 19 GB GPU."""
+    """A carve-out raised in the BIOS is still no larger than the RTX 4060's
+    8 GB, and with its GTT the APU would be a 17 to 23 GB GPU."""
     apu = _radeon_780m(carve_out=carve_out_gb * _GiB)
     hardware = _detect_with(monkeypatch, [_rtx_4060_laptop()], [apu])
 
