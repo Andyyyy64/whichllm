@@ -1059,6 +1059,70 @@ def test_plan_display_plan_json_outputs_valid_json():
     assert data["target_quant"] == "Q4_K_M"
 
 
+def test_plan_json_with_multiple_matches_outputs_valid_json(monkeypatch):
+    """`whichllm plan <query> --json` must not print match hints before JSON."""
+    import json as json_mod
+
+    from whichllm.models.fetcher import models_to_dicts
+
+    models = [
+        _make_model("Qwen/Qwen3-8B", downloads=5000),
+        _make_model("bartowski/Qwen3-8B-GGUF", downloads=3000),
+    ]
+
+    async def noop_shapes(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr("whichllm.models.index_client.load_index", lambda **_kw: None)
+    monkeypatch.setattr(
+        "whichllm.models.cache.load_cache",
+        lambda **_kw: models_to_dicts(models),
+    )
+    monkeypatch.setattr("whichllm.models.shape_fetch.fetch_family_shapes", noop_shapes)
+
+    result = CliRunner().invoke(app, ["plan", "qwen3 8b", "--json"])
+
+    assert result.exit_code == 0, result.stdout
+    assert "Found " not in result.stdout
+    data = json_mod.loads(result.stdout)
+    assert data["model"]["id"] == "Qwen/Qwen3-8B"
+
+
+def test_upgrade_json_with_unknown_gpu_outputs_valid_json(monkeypatch):
+    """`whichllm upgrade <bad-gpu> --json` must not print skip warnings before JSON."""
+    import json as json_mod
+
+    from whichllm.models.fetcher import models_to_dicts
+
+    models = [_make_model("Qwen/Qwen3-8B", downloads=5000)]
+
+    monkeypatch.setattr("whichllm.models.index_client.load_index", lambda **_kw: None)
+    monkeypatch.setattr(
+        "whichllm.models.cache.load_cache",
+        lambda **_kw: models_to_dicts(models),
+    )
+    monkeypatch.setattr(
+        "whichllm.models.benchmark.load_benchmark_cache",
+        lambda: {"Qwen/Qwen3-8B": 70.0},
+    )
+    monkeypatch.setattr("whichllm.models.benchmark.load_task_cache", lambda: {})
+    monkeypatch.setattr(
+        "whichllm.models.shape_fetch.attach_cached_shapes", lambda _models: None
+    )
+    monkeypatch.setattr(
+        "whichllm.hardware.detector.detect_hardware",
+        lambda: _hw_with_gpu(12),
+    )
+
+    result = CliRunner().invoke(app, ["upgrade", "nonexistent-gpu-xyz", "--json"])
+
+    assert result.exit_code == 0, result.stdout
+    assert "Skipping " not in result.stdout
+    data = json_mod.loads(result.stdout)
+    assert data["targets"] == []
+    assert data["current"]["top_model"] == "Qwen/Qwen3-8B"
+
+
 # --------------- helper tests ---------------
 
 
