@@ -15,6 +15,8 @@
     "https://github.com/Niko1221/Strata/blob/main/README.md",
     "https://github.com/Niko1221/Strata/blob/main/terminal/setup.py",
     "https://github.com/Niko1221/Strata/blob/main/docs/MODELS.md",
+    "https://github.com/Niko1221/Strata/blob/main/docs/MAC.md",
+    "https://github.com/Niko1221/Strata/blob/main/terminal/strata_control/mac_fit.py",
     "https://github.com/Niko1221/Strata/blob/main/docs/INSTALL.md",
     "https://github.com/Niko1221/Strata/blob/main/docs/DETAILS.md",
     "https://github.com/Niko1221/Strata/blob/main/docs/OLDER_GPUS.md",
@@ -84,7 +86,7 @@
           "quant": "Q2_0",
           "launch": "strata launch --family qwen --model q2_0",
           "docs_speed": {"tok_per_sec": 94, "hardware": "RTX 5070 12 GB, Ryzen 5 7600, 64 GB RAM"},
-          "requires": {"disk_gb": 72.4, "vram_gb": 12, "ram_gb": 44, "ssd": {"ram_gb": 32, "vram_gb": 24}, "nvme": true}
+          "requires": {"disk_gb": 72.4, "vram_gb": 12, "ram_gb": 44, "mac_gb": 96, "ssd": {"ram_gb": 32, "vram_gb": 24, "mac_gb": 32}, "nvme": true}
         },
         {
           "id": "iq2_xs",
@@ -93,7 +95,7 @@
           "quant": "IQ2_XS",
           "launch": "strata launch --family qwen --model iq2_xs",
           "docs_speed": {"tok_per_sec": 79, "hardware": "RTX 5070 12 GB, Ryzen 5 7600, 64 GB RAM"},
-          "requires": {"disk_gb": 74, "vram_gb": 12, "ram_gb": 45.5, "ssd": {"ram_gb": 32, "vram_gb": 24}, "nvme": true}
+          "requires": {"disk_gb": 74, "vram_gb": 12, "ram_gb": 45.5, "mac_gb": 96, "ssd": {"ram_gb": 32, "vram_gb": 24, "mac_gb": 32}, "nvme": true}
         },
         {
           "id": "iq3_xxs",
@@ -102,7 +104,7 @@
           "quant": "IQ3_XXS",
           "launch": "strata launch --family qwen --model iq3_xxs",
           "docs_speed": {"tok_per_sec": 62, "hardware": "RTX 5070 12 GB, Ryzen 5 7600, 64 GB RAM"},
-          "requires": {"disk_gb": 81.8, "vram_gb": 12, "ram_gb": 53, "nvme": true}
+          "requires": {"disk_gb": 81.8, "vram_gb": 12, "ram_gb": 53, "mac_gb": 80, "ssd": {"mac_gb": 32}, "nvme": true}
         },
         {
           "id": "iq3_s",
@@ -111,7 +113,7 @@
           "quant": "IQ3_S",
           "launch": "strata launch --family qwen --model iq3_s",
           "docs_speed": {"tok_per_sec": 53, "hardware": "RTX 5070 12 GB, Ryzen 5 7600, 64 GB RAM"},
-          "requires": {"disk_gb": 89.6, "vram_gb": 12, "ram_gb": 60, "nvme": true}
+          "requires": {"disk_gb": 89.6, "vram_gb": 12, "ram_gb": 60, "mac_gb": 96, "ssd": {"mac_gb": 32}, "nvme": true}
         },
         {
           "id": "coder-iq1_m",
@@ -120,7 +122,7 @@
           "quant": "IQ1_M",
           "launch": "strata launch --family coder --model IQ1_M",
           "docs_speed": {"tok_per_sec": 55, "hardware": "RTX 5070 12 GB, Ryzen 5 7600, 64 GB RAM"},
-          "requires": {"disk_gb": 64.4, "vram_gb": 12, "ram_gb": 33, "ssd": {"ram_gb": 32, "vram_gb": 12}, "nvme": true},
+          "requires": {"disk_gb": 64.4, "vram_gb": 12, "ram_gb": 33, "mac_gb": 64, "ssd": {"ram_gb": 32, "vram_gb": 12, "mac_gb": 32}, "nvme": true},
           "note": "Keeps 256 of each layer's 512 experts, chosen on code; weaker outside code."
         },
         {
@@ -129,7 +131,7 @@
           "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
           "quant": "IQ4_XS",
           "launch": "strata launch --family unsloth --model UD-IQ4_XS",
-          "requires": {"disk_gb": 94, "vram_gb": 12, "ram_gb": 72, "nvme": true}
+          "requires": {"disk_gb": 94, "vram_gb": 12, "ram_gb": 72, "mac_gb": 128, "nvme": true}
         },
         {
           "id": "ud-q4_k_xl",
@@ -137,7 +139,7 @@
           "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
           "quant": "Q4_K_XL",
           "launch": "strata launch --family unsloth --model UD-Q4_K_XL",
-          "requires": {"disk_gb": 111, "vram_gb": 12, "ram_gb": 88, "ssd": {"ram_gb": 64}, "nvme": true}
+          "requires": {"disk_gb": 111, "vram_gb": 12, "ram_gb": 88, "mac_gb": 128, "ssd": {"ram_gb": 64}, "nvme": true}
         },
         {
           "id": "ud-q5_k_xl",
@@ -145,7 +147,7 @@
           "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
           "quant": "Q5_K_XL",
           "launch": "strata launch --family unsloth --model UD-Q5_K_XL",
-          "requires": {"disk_gb": 158, "vram_gb": 12, "ram_gb": 108, "nvme": true}
+          "requires": {"disk_gb": 158, "vram_gb": 12, "ram_gb": 108, "mac_gb": 128, "nvme": true}
         },
         {
           "id": "ud-q6_k_xl",
@@ -153,7 +155,7 @@
           "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
           "quant": "Q6_K_XL",
           "launch": "strata launch --family unsloth --model UD-Q6_K_XL",
-          "requires": {"disk_gb": 169, "vram_gb": 12, "ram_gb": 118, "nvme": true}
+          "requires": {"disk_gb": 169, "vram_gb": 12, "ram_gb": 118, "mac_gb": 128, "nvme": true}
         },
         {
           "id": "q8_0",
@@ -169,7 +171,7 @@
           "repo": "agentionai/Qwen3.8-Flash-Next-Gyro-GGUF",
           "quant": "TQ1_0",
           "launch": "strata launch --family gyro --model Gyro-S",
-          "requires": {"disk_gb": 58.5, "memory_gb": 27.6, "nvme": true},
+          "requires": {"disk_gb": 58.5, "memory_gb": 27.6, "mac_gb": 64, "ssd": {"mac_gb": 32}, "nvme": true},
           "note": "Trellis-coded experts, the smallest option and slower than Q2_0."
         },
         {
@@ -178,7 +180,7 @@
           "repo": "agentionai/Qwen3.8-Flash-Next-Gyro-GGUF",
           "quant": "TQ2_0",
           "launch": "strata launch --family gyro --model Gyro-M",
-          "requires": {"disk_gb": 92, "memory_gb": 35, "nvme": true},
+          "requires": {"disk_gb": 92, "memory_gb": 35, "mac_gb": 128, "ssd": {"mac_gb": 32}, "nvme": true},
           "note": "About IQ3_XXS quality with about 20% less GPU memory, decodes 16 to 21% slower than Q2_0."
         },
         {
@@ -206,7 +208,7 @@
           "repo": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
           "quant": "IQ2_XS",
           "launch": "strata launch --family swift --model IQ2_XS",
-          "requires": {"disk_gb": 74.2, "vram_gb": 12, "ram_gb": 45.5, "ssd": {"ram_gb": 32, "vram_gb": 24}, "nvme": true}
+          "requires": {"disk_gb": 74.2, "vram_gb": 12, "ram_gb": 45.5, "mac_gb": 96, "ssd": {"ram_gb": 32, "vram_gb": 24, "mac_gb": 32}, "nvme": true}
         },
         {
           "id": "iq3_xxs",
@@ -214,7 +216,7 @@
           "repo": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
           "quant": "IQ3_XXS",
           "launch": "strata launch --family swift --model IQ3_XXS",
-          "requires": {"disk_gb": 82, "vram_gb": 12, "ram_gb": 53, "nvme": true}
+          "requires": {"disk_gb": 82, "vram_gb": 12, "ram_gb": 53, "mac_gb": 80, "ssd": {"mac_gb": 32}, "nvme": true}
         },
         {
           "id": "iq3_s",
@@ -222,7 +224,7 @@
           "repo": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
           "quant": "IQ3_S",
           "launch": "strata launch --family swift --model IQ3_S",
-          "requires": {"disk_gb": 89.7, "vram_gb": 12, "ram_gb": 60, "nvme": true}
+          "requires": {"disk_gb": 89.7, "vram_gb": 12, "ram_gb": 60, "mac_gb": 96, "ssd": {"mac_gb": 32}, "nvme": true}
         }
       ]
     },
@@ -319,7 +321,7 @@
           "repo": "strata-engine/Qwen4-35B-A3B-Strata",
           "quant": "IQ2_XXS",
           "launch": "strata launch --family qwen4-35b-a3b --model Compact",
-          "requires": {"disk_gb": 28.1, "vram_gb": 6, "ram_gb": 27},
+          "requires": {"disk_gb": 28.1, "vram_gb": 6, "ram_gb": 27, "mac_gb": 32},
           "note": "Made for a 12 GB GPU. Its experts take 2.13 bits a weight, so it is rated as IQ2_XXS."
         },
         {
@@ -435,7 +437,7 @@
           "repo": "strata-engine/Hy4-Flash-Strata",
           "quant": "IQ4_XS",
           "launch": "strata launch --family hy4-flash --model SQ-128",
-          "requires": {"disk_gb": 182.2, "vram_gb": 8, "ram_gb": 128, "nvme": true},
+          "requires": {"disk_gb": 182.2, "vram_gb": 8, "ram_gb": 128, "memory_gb": 128, "nvme": true},
           "note": "About 5.8 bits a weight, but its card measures more drift than that suggests, so it is rated as IQ4_XS."
         },
         {
@@ -482,7 +484,7 @@
           "quant": "NVFP4",
           "launch": "strata launch --family inkling-2-mini --model SQ-20",
           "docs_speed": {"tok_per_sec": 176.5, "hardware": "RTX 5090 32 GB, math prompts, with its drafter"},
-          "requires": {"disk_gb": 20.6, "vram_gb": 4, "ram_gb": 20},
+          "requires": {"disk_gb": 20.6, "vram_gb": 4, "ram_gb": 20, "mac_gb": 32},
           "note": "Made for a 24 GB GPU. The original weights without loss."
         },
         {
@@ -492,7 +494,7 @@
           "quant": "Q3_K_M",
           "launch": "strata launch --family inkling-2-mini --model SQ-15",
           "docs_speed": {"tok_per_sec": 88.0, "hardware": "RTX 5070 Ti 16 GB, with its drafter"},
-          "requires": {"disk_gb": 15.5, "vram_gb": 4, "ram_gb": 15},
+          "requires": {"disk_gb": 15.5, "vram_gb": 4, "ram_gb": 15, "mac_gb": 24},
           "note": "Made for a 16 GB GPU. Its experts take about 4 bits a weight, so it is rated as Q3_K_M."
         },
         {
@@ -502,7 +504,7 @@
           "quant": "IQ2_M",
           "launch": "strata launch --family inkling-2-mini --model SQ-10",
           "docs_speed": {"tok_per_sec": 93.9, "hardware": "RTX 5070 12 GB, code prompts, with its drafter"},
-          "requires": {"disk_gb": 11.7, "vram_gb": 4, "ram_gb": 11},
+          "requires": {"disk_gb": 11.7, "vram_gb": 4, "ram_gb": 11, "mac_gb": 16},
           "note": "Made for a 12 GB GPU. Its experts take about 2.8 bits a weight, so it is rated as IQ2_M."
         },
         {
@@ -511,7 +513,7 @@
           "repo": "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF",
           "quant": "IQ3_S",
           "launch": "strata launch --family inkling-2-mini --model GSQ-RCO-IQ3_S",
-          "requires": {"disk_gb": 12.6, "vram_gb": 4, "ram_gb": 12}
+          "requires": {"disk_gb": 12.6, "vram_gb": 4, "ram_gb": 12, "mac_gb": 24}
         },
         {
           "id": "ud-q4_k_xl",
@@ -519,7 +521,7 @@
           "repo": "unsloth/Inkling-2-Mini-GGUF",
           "quant": "Q4_K_XL",
           "launch": "strata launch --family inkling-2-mini --model UD-Q4_K_XL",
-          "requires": {"disk_gb": 18.8, "vram_gb": 4, "ram_gb": 18}
+          "requires": {"disk_gb": 18.8, "vram_gb": 4, "ram_gb": 18, "mac_gb": 32}
         }
       ]
     },
@@ -535,7 +537,7 @@
           "repo": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
           "quant": "IQ2_XS",
           "launch": "strata launch --family glimmer --model GSQ-RCO-IQ2_XS",
-          "requires": {"disk_gb": 14.7, "vram_gb": 11, "ram_gb": 16}
+          "requires": {"disk_gb": 14.7, "vram_gb": 11, "ram_gb": 16, "mac_gb": 24}
         },
         {
           "id": "gsq-rco-iq3_xxs",
@@ -543,7 +545,7 @@
           "repo": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
           "quant": "IQ3_XXS",
           "launch": "strata launch --family glimmer --model GSQ-RCO-IQ3_XXS",
-          "requires": {"disk_gb": 16.3, "vram_gb": 16, "ram_gb": 16}
+          "requires": {"disk_gb": 16.3, "vram_gb": 16, "ram_gb": 16, "mac_gb": 24}
         },
         {
           "id": "gsq-rco-iq3_s",
@@ -551,7 +553,7 @@
           "repo": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
           "quant": "IQ3_S",
           "launch": "strata launch --family glimmer --model GSQ-RCO-IQ3_S",
-          "requires": {"disk_gb": 17.1, "vram_gb": 20, "ram_gb": 16}
+          "requires": {"disk_gb": 17.1, "vram_gb": 20, "ram_gb": 16, "mac_gb": 32}
         }
       ]
     }

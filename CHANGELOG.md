@@ -13,6 +13,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   the GPU's memory counted as CPU only, although llama.cpp splits those between
   the GPU and the CPU. `--vram` on such an APU now changes how much RAM is left
   for the CPU as well.
+- A pack of an engine that brings its own models no longer counts a Mac's
+  memory twice. Strata's SQ-15 of Inkling-2-Mini takes 4 GB of a GPU and 15 GB
+  of RAM, so a 16 GB Mac was told it fits and got it as the first pick. It
+  needs a 24 GB Mac. Strata's packs now go by the Mac sizes in its docs, or by
+  its own memory rule where the docs give none, and the Qwen3.8-Flash-Next
+  packs that do not stay in memory there are listed as read from the SSD. On
+  other GPUs that share the system RAM the two figures are added up, and the
+  memory a Strix Halo's BIOS sets aside for the GPU is counted.
 
 ## [0.6.11] - 2026-12-24
 
