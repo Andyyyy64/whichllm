@@ -262,6 +262,12 @@ cover llama.cpp, ik_llama.cpp, Ollama, LM Studio, KoboldCpp, Jan, Lemonade and
 llama-modchip, the GPU servers vLLM and SGLang, and the fixed-model engines
 Strata, Project Maya, Abyss, colibri, DwarfStar (ds4), WARP and TurboFieldfare.
 
+For a runner on a multi-GPU machine, the inventory checks smaller GPUs when
+the largest one lacks a native accelerator the runner supports. It names the
+other GPU if it finds a better backend. This lists available engines, not a
+promise that a particular model fits on that GPU. Model and pack placement
+eligibility are unchanged.
+
 A fixed-model engine's card also lists the models it runs and its packs for
 each, with the download and what the pack needs in GPU memory, RAM, or RAM
 and VRAM together, and how little RAM the engine runs with while it reads
