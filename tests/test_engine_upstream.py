@@ -51,8 +51,23 @@ def _repo(archived=False, pushed="2026-11-01T00:00:00Z"):
     return {"archived": archived, "pushed_at": pushed}
 
 
-def _release(tag, date="2026-11-08T12:00:00Z"):
-    return {"tag_name": tag, "published_at": date}
+def _release(
+    tag,
+    date="2026-11-08T12:00:00Z",
+    *,
+    draft=False,
+    prerelease=False,
+    html_url=None,
+):
+    payload = {
+        "tag_name": tag,
+        "published_at": date,
+        "draft": draft,
+        "prerelease": prerelease,
+    }
+    if html_url is not None:
+        payload["html_url"] = html_url
+    return payload
 
 
 def test_every_github_card_names_owner_and_repo():
@@ -75,7 +90,9 @@ def test_a_newer_release_puts_the_card_on_the_list():
 
     assert reason == (
         f"The card says {card.version} from {card.released_at}. "
-        "The latest release is v0.41.0 from 2026-11-08."
+        "The latest release is v0.41.0 from 2026-11-08. "
+        "Releases: [v0.41.0](https://github.com/ollama/ollama/releases/tag/v0.41.0) "
+        "([all releases](https://github.com/ollama/ollama/releases))."
     )
 
 
@@ -122,7 +139,9 @@ def test_a_card_that_tracks_minor_versions_ignores_patch_releases():
     assert upstream.check_card(fresh, patch, TODAY) is None
     assert upstream.check_card(old, patch, TODAY) == (
         "Last checked 2026-10-01, 39 days ago. It follows minor versions, and "
-        "the latest release is v1.3.140 from 2026-11-08."
+        "the latest release is v1.3.140 from 2026-11-08. "
+        "Releases: [v1.3.140](https://github.com/zephel01/Abyss/releases/tag/v1.3.140) "
+        "([all releases](https://github.com/zephel01/Abyss/releases))."
     )
     assert "latest release is v1.4.0" in upstream.check_card(fresh, minor, TODAY)
 
@@ -236,3 +255,126 @@ def test_nothing_to_report_counts_zero():
     count, _ = upstream.run(client, (card,), TODAY)
 
     assert count == 0
+
+
+def test_releases_since_card_version_are_linked_and_skip_drafts_and_prereleases():
+    card = OLLAMA
+    path = "/repos/ollama/ollama"
+    client = _client(
+        {
+            path: _repo(),
+            f"{path}/releases/latest": _release("v0.41.2", "2026-11-08T12:00:00Z"),
+            f"{path}/releases": [
+                _release(
+                    "v0.41.2",
+                    "2026-11-08T12:00:00Z",
+                    html_url="https://github.com/ollama/ollama/releases/tag/v0.41.2",
+                ),
+                _release("v0.41.2-rc1", "2026-11-07T12:00:00Z", prerelease=True),
+                _release("v0.41.2-draft", "2026-11-07T10:00:00Z", draft=True),
+                _release(
+                    "v0.41.1",
+                    "2026-11-05T12:00:00Z",
+                    html_url="https://github.com/ollama/ollama/releases/tag/v0.41.1",
+                ),
+                _release("v0.40.14", "2026-11-03T12:00:00Z"),
+                _release("v0.40.13", "2026-11-01T12:00:00Z"),
+            ],
+        }
+    )
+
+    reason = upstream.check_card(card, client, TODAY)
+
+    assert reason == (
+        f"The card says {card.version} from {card.released_at}. "
+        "The latest release is v0.41.2 from 2026-11-08. "
+        "Releases: [v0.41.2](https://github.com/ollama/ollama/releases/tag/v0.41.2), "
+        "[v0.41.1](https://github.com/ollama/ollama/releases/tag/v0.41.1) "
+        "([all releases](https://github.com/ollama/ollama/releases))."
+    )
+
+
+def test_releases_since_card_version_are_capped_at_five():
+    card = OLLAMA
+    path = "/repos/ollama/ollama"
+    releases = [
+        _release(f"v0.41.{n}", f"2026-11-0{4 + (n // 2)}T12:00:00Z")
+        for n in range(8, 0, -1)
+    ] + [_release("v0.40.14", "2026-11-03T12:00:00Z")]
+    client = _client(
+        {
+            path: _repo(),
+            f"{path}/releases/latest": _release("v0.41.8", "2026-11-08T12:00:00Z"),
+            f"{path}/releases": releases,
+        }
+    )
+
+    reason = upstream.check_card(card, client, TODAY)
+
+    assert reason == (
+        f"The card says {card.version} from {card.released_at}. "
+        "The latest release is v0.41.8 from 2026-11-08. "
+        "Releases: "
+        "[v0.41.8](https://github.com/ollama/ollama/releases/tag/v0.41.8), "
+        "[v0.41.7](https://github.com/ollama/ollama/releases/tag/v0.41.7), "
+        "[v0.41.6](https://github.com/ollama/ollama/releases/tag/v0.41.6), "
+        "[v0.41.5](https://github.com/ollama/ollama/releases/tag/v0.41.5), "
+        "[v0.41.4](https://github.com/ollama/ollama/releases/tag/v0.41.4), "
+        "... ([all releases](https://github.com/ollama/ollama/releases))."
+    )
+
+
+def test_releases_stop_before_card_released_at_when_tag_is_absent():
+    card = dataclasses.replace(
+        BY_ID["llama.cpp"], version="b12069", released_at="2026-11-03"
+    )
+    path = "/repos/ggml-org/llama.cpp"
+    client = _client(
+        {
+            path: _repo(),
+            f"{path}/releases/latest": _release("v0.9.1", "2026-11-08T12:00:00Z"),
+            f"{path}/releases": [
+                _release("v0.9.1", "2026-11-08T12:00:00Z"),
+                _release("v0.9.0", "2026-11-05T12:00:00Z"),
+                _release("v0.8.0", "2026-10-28T12:00:00Z"),
+            ],
+        }
+    )
+
+    reason = upstream.check_card(card, client, TODAY)
+
+    assert (
+        "Releases: "
+        "[v0.9.1](https://github.com/ggml-org/llama.cpp/releases/tag/v0.9.1), "
+        "[v0.9.0](https://github.com/ggml-org/llama.cpp/releases/tag/v0.9.0) "
+        "([all releases](https://github.com/ggml-org/llama.cpp/releases))."
+    ) in reason
+    assert "v0.8.0" not in reason
+
+
+def test_card_without_version_links_up_to_five_recent_releases():
+    card = dataclasses.replace(OLLAMA, version=None, released_at=None)
+    path = "/repos/ollama/ollama"
+    releases = [
+        _release(f"v0.41.{n}", f"2026-11-0{n}T12:00:00Z") for n in range(6, 0, -1)
+    ]
+    client = _client(
+        {
+            path: _repo(),
+            f"{path}/releases/latest": _release("v0.41.6", "2026-11-06T12:00:00Z"),
+            f"{path}/releases": releases,
+        }
+    )
+
+    reason = upstream.check_card(card, client, TODAY)
+
+    assert (
+        "The card has no version. The latest release is v0.41.6 from 2026-11-06."
+        in reason
+    )
+    assert "[v0.41.6]" in reason
+    assert "[v0.41.2]" in reason
+    assert "[v0.41.1]" not in reason
+    assert (
+        ", ... ([all releases](https://github.com/ollama/ollama/releases))." in reason
+    )

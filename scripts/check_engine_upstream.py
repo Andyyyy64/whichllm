@@ -19,6 +19,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 
@@ -34,6 +35,8 @@ MINOR_TRACK_DAYS = 30
 NEW_REPO_DAYS = 14
 NEW_REPO_MIN_STARS = 100
 NEW_REPO_LIMIT = 15
+# Cap per-card release links so chatty upstreams do not flood the issue.
+MAX_RELEASE_LINKS = 5
 TOPICS = ("llm-inference", "inference-engine", "llm-serving", "gguf", "llama-cpp")
 
 _FULL_NAME_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -47,6 +50,7 @@ _MAX_DESCRIPTION = 140
 class Release:
     tag: str
     date: str
+    url: str = ""
 
 
 @dataclass(frozen=True)
@@ -76,13 +80,77 @@ def _clean(text: str | None) -> str:
     return text
 
 
+def _release_url(repo: str, tag: str, html_url: str | None = None) -> str:
+    if html_url:
+        return html_url
+    return f"https://github.com/{repo}/releases/tag/{quote(tag, safe='')}"
+
+
 def latest_release(client: httpx.Client, repo: str) -> Release | None:
     reply = client.get(f"/repos/{repo}/releases/latest")
     if reply.status_code == 404:
         return None
     reply.raise_for_status()
     data = reply.json()
-    return Release(tag=data["tag_name"], date=_day(data["published_at"]))
+    tag = data["tag_name"]
+    return Release(
+        tag=tag,
+        date=_day(data["published_at"]),
+        url=_release_url(repo, tag, data.get("html_url")),
+    )
+
+
+def releases_since(
+    client: httpx.Client, repo: str, card: EngineCard, latest: Release
+) -> tuple[list[Release], bool]:
+    """Newest non-draft, non-prerelease releases since the card's version.
+
+    Returns ``(releases, has_more)`` where ``releases`` is capped at
+    ``MAX_RELEASE_LINKS``. Falls back to ``[latest]`` if the releases list is
+    unavailable or empty.
+    """
+    reply = client.get(f"/repos/{repo}/releases", params={"per_page": 30})
+    if reply.status_code == 404:
+        return [latest], False
+    reply.raise_for_status()
+    found: list[Release] = []
+    has_more = False
+    for item in reply.json():
+        if item.get("draft") or item.get("prerelease"):
+            continue
+        tag = item.get("tag_name") or ""
+        if not tag:
+            continue
+        stamp = item.get("published_at") or item.get("created_at") or ""
+        date = _day(stamp)
+        if card.version is not None and _version(tag) == _version(card.version):
+            break
+        if card.released_at is not None and date and date < card.released_at:
+            break
+        if len(found) == MAX_RELEASE_LINKS:
+            has_more = True
+            break
+        found.append(
+            Release(
+                tag=tag,
+                date=date,
+                url=_release_url(repo, tag, item.get("html_url")),
+            )
+        )
+    if not found:
+        return [latest], False
+    return found, has_more
+
+
+def _format_releases(repo: str, releases: list[Release], has_more: bool) -> str:
+    links = ", ".join(f"[{r.tag}]({r.url})" for r in releases)
+    all_url = f"https://github.com/{repo}/releases"
+    suffix = (
+        f", ... ([all releases]({all_url}))"
+        if has_more
+        else f" ([all releases]({all_url}))"
+    )
+    return f"Releases: {links}{suffix}."
 
 
 def check_card(card: EngineCard, client: httpx.Client, today: dt.date) -> str | None:
@@ -112,9 +180,10 @@ def check_card(card: EngineCard, client: httpx.Client, today: dt.date) -> str | 
             )
         return None
     if card.version is None:
+        recent, has_more = releases_since(client, card.github, card, release)
         return (
             f"The card has no version. The latest release is {release.tag} "
-            f"from {release.date}."
+            f"from {release.date}. {_format_releases(card.github, recent, has_more)}"
         )
     if _version(release.tag) == _version(card.version):
         return None
@@ -129,14 +198,18 @@ def check_card(card: EngineCard, client: httpx.Client, today: dt.date) -> str | 
         age = (today - dt.date.fromisoformat(card.checked_at)).days
         if age < MINOR_TRACK_DAYS:
             return None
+        recent, has_more = releases_since(client, card.github, card, release)
         return (
             f"Last checked {card.checked_at}, {age} days ago. It follows minor "
-            f"versions, and the latest release is {release.tag} from {release.date}."
+            f"versions, and the latest release is {release.tag} from {release.date}. "
+            f"{_format_releases(card.github, recent, has_more)}"
         )
     since = f" from {card.released_at}" if card.released_at else ""
+    recent, has_more = releases_since(client, card.github, card, release)
     return (
         f"The card says {card.version}{since}. The latest release is "
-        f"{release.tag} from {release.date}."
+        f"{release.tag} from {release.date}. "
+        f"{_format_releases(card.github, recent, has_more)}"
     )
 
 
