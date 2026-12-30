@@ -808,6 +808,32 @@ def test_failed_trending_list_marks_catalog_incomplete(monkeypatch):
     assert report.complete is False
 
 
+def test_models_by_id_leave_out_repos_that_cannot_be_read(monkeypatch):
+    import whichllm.models.hf as hf
+
+    monkeypatch.delenv("HF_ENDPOINT", raising=False)
+
+    async def fake_get_with_retries(client, url: str, **kwargs):
+        request = httpx.Request("GET", url)
+        model_id = url.split("/api/models/", 1)[1]
+        if model_id == "org/Down-8B":
+            raise httpx.ConnectError("boom", request=request)
+        if model_id == "org/Gone-8B":
+            return httpx.Response(404, request=request)
+        data = {
+            "id": model_id,
+            "pipeline_tag": "any-to-any",
+            "safetensors": {"total": 8_000_000_000},
+        }
+        return httpx.Response(200, json=data, request=request)
+
+    monkeypatch.setattr(hf, "get_with_retries", fake_get_with_retries)
+    ids = ["org/Down-8B", "org/Gone-8B", "org/Here-8B"]
+
+    assert [m.id for m in asyncio.run(hf.fetch_models_by_id(ids))] == ["org/Here-8B"]
+    assert asyncio.run(hf.fetch_models_by_id([])) == []
+
+
 def test_trending_lists_use_the_hub_sort_key(monkeypatch):
     """The Hub rejects sort=trending with HTTP 400; trendingScore is the key."""
     monkeypatch.delenv("HF_ENDPOINT", raising=False)

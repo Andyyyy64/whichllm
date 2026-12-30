@@ -11,12 +11,15 @@ Counting the table into a file that does not hold it booked ISTA-DASLab's
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 
+import whichllm.models.file_sizes as file_sizes
 from whichllm.engine.lookup import (
     counts_lookup_table,
     lazy_lookup_bytes,
@@ -167,6 +170,81 @@ def test_a_guessed_size_next_to_a_table_file_stays_resident_whole():
     )
 
     assert lazy_lookup_bytes(model, variant.file_size_bytes, variant) == 0
+
+
+def _alembic() -> ModelInfo:
+    """xero0000/Qwen4-35B-Alembic-v2 before its files' sizes are read."""
+    return ModelInfo(
+        id="xero0000/Qwen4-35B-Alembic-v2",
+        family_id="qwen4-35b-a3b",
+        name="Qwen4-35B-Alembic-v2",
+        parameter_count=35_000_000_000,
+        shape=_qwen4_shape(),
+        gguf_variants=[
+            GGUFVariant("A-UD-Q4_K_XL.gguf", "Q4_K_XL", 22_050_000_000, True),
+            GGUFVariant("A-UD-IQ4_XS.gguf", "IQ4_XS", 19_600_000_000, True),
+        ],
+    )
+
+
+def test_a_guess_from_the_name_alone_loses_no_table():
+    # 0.6.11 booked 10 GB here and ranked the upload first on 6 GB GPUs.
+    model = _alembic()
+
+    for variant in model.gguf_variants:
+        assert resident_weight_bytes(model, variant) == variant.file_size_bytes
+        assert not leaves_lookup_out(model, variant)
+
+
+def test_the_index_counts_the_table_in_a_guess_from_the_name():
+    model = _alembic()
+
+    asyncio.run(file_sizes.fill_file_sizes([model], max_requests=0))
+
+    q4, iq4 = model.gguf_variants
+    assert q4.is_estimated and iq4.is_estimated
+    # The real files are 37.0 and 32.0 GB.
+    assert q4.file_size_bytes == pytest.approx(35.0e9, rel=0.01)
+    assert iq4.file_size_bytes == pytest.approx(31.1e9, rel=0.01)
+    assert resident_weight_bytes(model, q4) == pytest.approx(22.05e9, rel=0.01)
+    assert resident_weight_bytes(model, iq4) == pytest.approx(19.6e9, rel=0.01)
+
+
+def test_the_index_adds_no_table_to_files_that_leave_it_out():
+    apart = _anik_jha()
+    apart.gguf_variants[0].is_estimated = True
+    # The Hub totals 35.9B parameters in the file, which is the model alone.
+    counted = _alembic()
+    counted.parameter_count = 35_900_000_000
+    before = [v.file_size_bytes for m in (apart, counted) for v in m.gguf_variants]
+
+    asyncio.run(file_sizes.fill_file_sizes([apart, counted], max_requests=0))
+
+    assert before == [
+        v.file_size_bytes for m in (apart, counted) for v in m.gguf_variants
+    ]
+
+
+def test_sizes_of_models_with_a_table_are_read_first(monkeypatch):
+    asked = []
+
+    async def fake_get(client, url, **kwargs):
+        asked.append(url.split("/api/models/", 1)[1])
+        return httpx.Response(404, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(file_sizes, "get_with_retries", fake_get)
+    popular = ModelInfo(
+        id="org/Popular-8B-GGUF",
+        family_id="popular-8b",
+        name="Popular-8B-GGUF",
+        parameter_count=8_000_000_000,
+        downloads=1_000_000,
+        gguf_variants=[GGUFVariant("p-Q4_K_M.gguf", "Q4_K_M", 5_000_000_000, True)],
+    )
+
+    asyncio.run(file_sizes.fill_file_sizes([popular, _alembic()], max_requests=1))
+
+    assert asked == ["xero0000/Qwen4-35B-Alembic-v2"]
 
 
 def test_part_one_of_a_split_whose_table_ships_apart_stays_resident_whole():

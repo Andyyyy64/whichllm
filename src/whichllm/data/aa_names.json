@@ -282,6 +282,9 @@
    "meta-models/Muse-Glimmer-30B",
    "RadixArk/Muse-Glimmer-NVFP4"
   ],
+  "Muse Glimmer 1.5": [
+   "meta-models/Muse-Glimmer-1.5-30B"
+  ],
   "Nanbeige4.3-33B": [
    "Nanbeige/Nanbeige4.3-33B"
   ],

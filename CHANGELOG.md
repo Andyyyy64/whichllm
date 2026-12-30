@@ -37,7 +37,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   card was ignored. The APU is left out of the fit when its carve-out is no
   larger than the card's VRAM and the card's memory is faster, so Strix
   Halo still keeps the fit next to a GT 1030. (#353)
-
 - Models from ten more makers are ranked by their GGUF files. Meta's
   Muse-Glimmer-1.5-30B, Inkling-2-Mini, Ling-3.2-air, Nanbeige4.3-33B,
   Hy4-flash, K2-Horizon, LFM3, MiniCPM5, Beam and Cohere's models were sized as
@@ -45,6 +44,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   machines they dropped out or showed up only as a derivative.
 - A DSpark or DSpine2 draft head is no longer ranked as the model it speeds up,
   such as tencent/Qwen4-35B-A3B-DSpine2-b8.
+- Map Muse Glimmer 1.5's AA leaderboard score to its own model repository and
+  fetch that base explicitly, so compatible quantized variants can inherit
+  the score instead of being unscored. (#361)
+- Qwen3.8-Flash-Next dropped out of the rankings when it left the Hub's lists,
+  while uploads based on it stayed. The index build now fetches base models
+  that have a benchmark score when only their uploads are listed. This also
+  adds Ling-3.2-air, Nanbeige4.3-33B and gemma-4-E4B-it.
+- Qwen4 uploads whose file sizes the index had not read yet could rank first
+  on machines they do not fit. Their sizes were estimated without the 20.5B
+  lookup table, and the ranking then took the table off anyway, so
+  Qwen4-35B-Alembic-v2 was booked at 10 GB instead of 22 GB.
+- An MTP head published as `mtphead-<model>.gguf` was offered as the model.
 
 ## [0.6.11] - 2026-12-24
 
