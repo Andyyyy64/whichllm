@@ -156,9 +156,10 @@ model the recipe says its speed can differ from the estimate. On an RTX 5080,
 Ollama 0.40 ran Qwen3.6-35B-A3B at about 100 tok/s, against 88 for
 llama-server with `--n-cpu-moe 12`.
 
-When a fixed-model engine can run a model here that llama.cpp cannot place,
-that model takes its rank in the list like any other, with the engine and its
-pack named under it. On a 16 GB GPU with 56 GB of RAM:
+When a fixed-model engine can run a model here that llama.cpp cannot place, or
+does better with it than llama.cpp, that model takes its rank in the list like
+any other, with the engine and its pack named under it. On a 16 GB GPU with
+56 GB of RAM:
 
 ```text
 │   1 │ Qwen/Qwen3.8-27B                 │ Q3_K_M │  12.5 GB │ Full GPU │     59.0 tok/s │  86.2 │
@@ -177,8 +178,9 @@ A pack fits in GPU and RAM, or runs while it reads experts from the SSD (Fit
 says `GPU+RAM +SSD`, and the docs call it much slower). It is scored like the
 other rows, from the base model's benchmarks and the quant of the pack's
 experts, and enters only when it outscores the last row llama.cpp could place
-and the list has no row of its family. It then counts toward `--top` like any
-row. Each engine adds its best pack per model, and at most three such rows are
+and llama.cpp's own row of the same model family, if the list has one. Both rows
+then count toward `--top`. Each engine adds its best pack per model, one that
+fits in memory before one that reads the SSD, and at most three such rows are
 added.
 
 The speed of a pack held in memory is what llama.cpp would reach with the same
@@ -190,7 +192,7 @@ usable bar, with the factor for half its layers in RAM. `--min-speed` applies
 to the floor and leaves untimed packs out, and `--gpu-only` leaves these rows
 out.
 
-When llama.cpp already ranks the model, the engine is named under the run
+When llama.cpp does as well with the model, the engine is named under the run
 lines instead, for the top three rows:
 
 ```text

@@ -3,8 +3,8 @@
 The ranking asks whether llama.cpp can place a model. A fixed-model engine
 such as Strata needs less memory for its own models, because it keeps a large
 n-gram table on the SSD or reads cold experts from it, so it can run a model
-the ranking had to leave out. These rows show that, scored the way the ranking
-scores its own.
+the ranking had to leave out, or could only place as a much smaller quant or a
+derivative. These rows show that, scored the way the ranking scores its own.
 
 A pack held in memory is timed the way llama.cpp would run the same file with
 its experts in RAM. That is a floor: the engines report faster runs (Strata
@@ -270,11 +270,14 @@ def rank_pack_rows(
 ) -> list[CompatibilityResult]:
     """Packs that run here and would earn a place in ``shown``, the ranking.
 
-    A row qualifies when it outscores the ranking's last row and the ranking
-    has no row of its family. A model llama.cpp already ranks keeps that row,
-    and the engine is named beside it instead (attach_engine_alternatives),
-    since both are timed alike. Each engine contributes its best pack per
-    model, one that fits in memory before one that reads the SSD.
+    A row qualifies when it outscores the ranking's last row and every row of
+    its own family there. When llama.cpp does as well with the model, the
+    engine is only named beside that row (attach_engine_alternatives), since
+    both are timed alike. Comparing scores, not just looking for the family,
+    keeps the first rows the same however many are asked for: a family's weak
+    row far down the list says nothing against its pack. Each engine
+    contributes its best pack per model, one that fits in memory before one
+    that reads the SSD.
     """
     # They never fit the GPU alone.
     if fit_filter == "full_gpu":
@@ -284,14 +287,19 @@ def rank_pack_rows(
     general_indices = _score_indices(benchmark_scores)
     task_indices = _score_indices(task_scores)
     floor = min((r.quality_score for r in shown), default=0.0)
-    ranked_families = {result.model.family_id for result in shown}
+    family_best: dict[str, float] = {}
+    for result in shown:
+        family = result.model.family_id
+        family_best[family] = max(
+            result.quality_score, family_best.get(family, result.quality_score)
+        )
 
     best: dict[tuple[str, str], CompatibilityResult] = {}
     for option in pack_options(cards, hardware, wsl=wsl):
         if not option.fit.runs:
             continue
         base = catalog.get(option.model.base.casefold())
-        if base is None or base.family_id in ranked_families:
+        if base is None:
             continue
         if quant_filter and option.pack.quant != quant_filter.upper():
             continue
@@ -326,8 +334,6 @@ def rank_pack_rows(
             likes.get(base.family_id, 0),
             installed,
         )
-        if row.quality_score <= floor and shown:
-            continue
         # A pack read from the SSD is not timed, so a speed floor leaves it out.
         if min_speed is not None and (row.estimated_tok_per_sec or 0) < min_speed:
             continue
@@ -335,7 +341,14 @@ def rank_pack_rows(
         current = best.get(key)
         if current is None or _preference(row) > _preference(current):
             best[key] = row
-    rows = sorted(best.values(), key=lambda r: r.quality_score, reverse=True)
+    # Compared after each engine's pack is chosen, so the choice does not depend
+    # on how many rows are shown.
+    rows = [
+        row
+        for row in best.values()
+        if not shown or row.quality_score > family_best.get(row.model.family_id, floor)
+    ]
+    rows.sort(key=lambda r: r.quality_score, reverse=True)
     return rows[: max(limit, 0)]
 
 

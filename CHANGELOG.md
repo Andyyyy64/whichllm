@@ -21,6 +21,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   packs that do not stay in memory there are listed as read from the SSD. On
   other GPUs that share the system RAM the two figures are added up, and the
   memory a Strix Halo's BIOS sets aside for the GPU is counted.
+- `--top` no longer changes which model comes first. A model another engine
+  runs, such as Inkling-2-Mini with Strata on a 6 GB GPU, was first with ten
+  rows and gone with 25, because a weak llama.cpp row of the same family further
+  down kept it out. It now gets its row when it outscores that one, and the
+  llama.cpp row stays below it.
 
 ## [0.6.11] - 2026-12-24
 
