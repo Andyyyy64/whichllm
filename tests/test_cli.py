@@ -384,6 +384,29 @@ def test_parse_memory_amount_supports_gb_mb_and_percent():
     )
 
 
+@pytest.mark.parametrize("flag", ["--ram-budget", "--vram-headroom"])
+@pytest.mark.parametrize(
+    "value",
+    ["nan%", "inf%", "1e308%", "9" * 400 + "GB", "9" * 307 + "GB", "9" * 307 + "MB"],
+    ids=[
+        "nan-percent",
+        "inf-percent",
+        "overflow-percent",
+        "overflow-gb",
+        "scaled-gb",
+        "scaled-mb",
+    ],
+)
+def test_non_finite_memory_budgets_are_rejected(monkeypatch, flag, value):
+    monkeypatch.setattr(
+        "whichllm.hardware.detector.detect_hardware", lambda: _hw_with_gpu(16)
+    )
+    result = CliRunner().invoke(app, [flag, value])
+
+    assert result.exit_code == 1
+    assert f"{flag} must be a finite memory amount" in result.stdout
+
+
 def test_apply_memory_budgets_sets_vram_headroom_and_ram_budget():
     hw = _hw_with_gpu(16)
 
