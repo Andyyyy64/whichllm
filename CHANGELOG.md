@@ -11,6 +11,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Map Muse Glimmer 1.5's AA leaderboard score to its own model repository and
   fetch that base explicitly, so compatible quantized variants can inherit
   the score instead of being unscored. (#361)
+- Qwen3.8-Flash-Next dropped out of the rankings when it left the Hub's lists,
+  while uploads based on it stayed. The index build now fetches base models
+  that have a benchmark score when only their uploads are listed. This also
+  adds Ling-3.2-air, Nanbeige4.3-33B and gemma-4-E4B-it.
+- Qwen4 uploads whose file sizes the index had not read yet could rank first
+  on machines they do not fit. Their sizes were estimated without the 20.5B
+  lookup table, and the ranking then took the table off anyway, so
+  Qwen4-35B-Alembic-v2 was booked at 10 GB instead of 22 GB.
+- An MTP head published as `mtphead-<model>.gguf` was offered as the model.
 
 ## [0.6.11] - 2026-12-24
 
