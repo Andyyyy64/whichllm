@@ -8,7 +8,7 @@
     "github": "antirez/ds4",
     "status": "active"
   },
-  "checked_at": "2026-12-22",
+  "checked_at": "2026-12-30",
   "sources": [
     "https://github.com/antirez/ds4/blob/main/README.md",
     "https://github.com/antirez/ds4/blob/main/docs/MODELS.md",
@@ -18,8 +18,9 @@
     "https://github.com/antirez/ds4/blob/main/docs/STRIX_HALO.md",
     "https://github.com/antirez/ds4/blob/main/docs/SSD_STREAMING.md",
     "https://github.com/antirez/ds4/blob/main/docs/SERVER.md",
-    "https://github.com/antirez/ds4/blob/main/docs/QWEN38_FLASH_NEXT.md",
-    "https://github.com/antirez/ds4/blob/main/docs/MISTRAL5.md"
+    "https://github.com/antirez/ds4/blob/main/docs/QWEN4_35B.md",
+    "https://github.com/antirez/ds4/blob/main/docs/MISTRAL5.md",
+    "https://github.com/antirez/ds4/blob/main/gguf-tools/ds41-fit/README.md"
   ],
   "platforms": [
     {"os": ["darwin"], "accel": "metal", "note": "the main target"},
@@ -86,12 +87,13 @@
       "note": "189 GiB of Engram tables stay on disk in every mode, so keep the file on a fast local SSD. Text only on CUDA and ROCm.",
       "packs": [
         {
-          "id": "ds41f-q2",
-          "name": "Q2 imatrix",
+          "id": "ds41f-tq2",
+          "name": "TQ2",
           "repo": "antirez/deepseek-v4.1-flash-gguf",
           "quant": "IQ2_XXS",
-          "launch": "./download_model.sh ds41f-q2 && ./ds4-server -m gguf/DeepSeek-V4.1-Flash-1214-IQ2_XXS-Q2_K-imatrix.gguf --ssd-streaming --ctx 32768",
-          "requires": {"disk_gb": 365.71, "memory_gb": 256, "ssd": {"ram_gb": 128}, "unified_memory": true}
+          "launch": "./download_model.sh ds41f-tq2 && ./ds4-server -m gguf/DeepSeek-V4.1-Flash-1214-TQ2-TQ2_5-layer.gguf --ssd-streaming --ctx 32768",
+          "requires": {"disk_gb": 365.71, "memory_gb": 256, "ssd": {"ram_gb": 128}, "unified_memory": true},
+          "note": "Trellis-coded experts, TQ2 up and TQ2_5 down. The file is as large as the IQ2_XXS one it replaces and scored better in the docs, so it is rated as IQ2_XXS."
         }
       ]
     },
@@ -134,31 +136,19 @@
       ]
     },
     {
-      "id": "qwen3.8-flash-next",
-      "name": "Qwen3.8-Flash-Next",
-      "base": "Qwen/Qwen3.8-Flash-Next",
-      "platforms": [
-        {"os": ["darwin"], "accel": "metal"},
-        {"os": ["linux"], "accel": "cuda", "note": "one GPU, DGX Spark included"},
-        {"os": ["linux"], "accel": "rocm", "note": "Strix Halo with 128 GB"}
-      ],
-      "note": "The 95 GiB n-gram table stays on disk. Reading experts from the SSD works on Metal only, and was run on a 32 GB M1 Max.",
+      "id": "qwen4-35b-a3b",
+      "name": "Qwen4-35B-A3B",
+      "base": "Qwen/Qwen4-35B-A3B",
+      "note": "The 38 GiB n-gram table stays on disk. The BF16 file has no pack here, since the docs give no memory size for it beyond its 68 GiB of weights.",
       "packs": [
         {
-          "id": "qwen38-q2",
-          "name": "Q2 imatrix",
-          "repo": "antirez/qwen3.8-flash-next-gguf",
-          "quant": "IQ2_XXS",
-          "launch": "./download_model.sh qwen38-q2 && ./ds4-server --ctx 8192",
-          "requires": {"disk_gb": 147.21, "memory_gb": 64, "ssd": {"ram_gb": 32}, "unified_memory": true}
-        },
-        {
-          "id": "qwen38-q4k",
-          "name": "Q4_K and MXFP4",
-          "repo": "antirez/qwen3.8-flash-next-gguf",
+          "id": "qwen4-35b-q4k",
+          "name": "Q4_K",
+          "repo": "antirez/qwen4-35b-a3b-gguf",
           "quant": "Q4_K",
-          "launch": "./download_model.sh qwen38-q4k && ./ds4-server --ctx 8192",
-          "requires": {"disk_gb": 177.28, "memory_gb": 128, "ssd": {"ram_gb": 32}, "unified_memory": true}
+          "launch": "./download_model.sh qwen4-35b-q4k && ./ds4-server -m gguf/Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf --ctx 32768",
+          "docs_speed": {"tok_per_sec": 69.2, "hardware": "M5 Max 128 GB, 40 GPU cores, no drafter"},
+          "requires": {"disk_gb": 66.25, "memory_gb": 64, "unified_memory": true}
         }
       ]
     },
@@ -166,7 +156,7 @@
       "id": "mistral-5-nano",
       "name": "Mistral 5 Nano",
       "base": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
-      "note": "The docs start with the MXFP4 file on 128 GB and the other on 64 GB. Two smaller files have no packs here, since the docs give no memory figure for them.",
+      "note": "The docs start with the MXFP4 file on 128 GB and the other on 64 GB. Three smaller files have no packs here, since the docs give no memory figure for them.",
       "packs": [
         {
           "id": "mistral5-nano-best",
@@ -203,16 +193,16 @@
           "requires": {"disk_gb": 158.27, "ssd": {"ram_gb": 128}, "unified_memory": true}
         },
         {
-          "id": "mistral5-flash-smallest",
-          "name": "IQ2_XXS and Q2_K",
+          "id": "mistral5-flash-tq2",
+          "name": "TQ2",
           "repo": "antirez/mistral-5-flash-gguf",
           "quant": "IQ2_XXS",
-          "launch": "./download_model.sh mistral5-flash-smallest && ./ds4-server --ssd-streaming --ctx 8192",
-          "docs_speed": {"tok_per_sec": 18.4, "hardware": "M5 Max 128 GB, 61.5 GiB of experts in memory and the rest from the SSD, no drafter"},
-          "requires": {"disk_gb": 143.61, "ssd": {"ram_gb": 128}, "unified_memory": true}
+          "launch": "./download_model.sh mistral5-flash-tq2 && ./ds4-server --ssd-streaming --ctx 8192",
+          "requires": {"disk_gb": 143.61, "ssd": {"ram_gb": 128}, "unified_memory": true},
+          "note": "Trellis-coded experts, TQ2 up and TQ2_5 down. The file is as large as the IQ2_XXS one it replaces and scored better in the docs, so it is rated as IQ2_XXS."
         }
       ]
     }
   ],
-  "note": "antirez's C engine for a few large MoE models from its own GGUFs, built for machines whose GPU shares the RAM: Macs, DGX Spark and Strix Halo. The memory figures are the Mac memory sizes the docs give. It also runs Qwen4-35B-A3B, which has no pack here because the docs give no memory figure for it. Beta, with no releases yet."
+  "note": "antirez's C engine for a few large MoE models from its own GGUFs, built for machines whose GPU shares the RAM: Macs, DGX Spark and Strix Halo. The memory figures are the Mac memory sizes the docs give. It no longer downloads Qwen3.8-Flash-Next, though it still runs files already on disk. Beta, with no releases yet."
 }

@@ -6,11 +6,11 @@
   "evidence": "community",
   "upstream": {
     "github": "ollama/ollama",
-    "version": "0.40.25",
-    "released_at": "2026-12-19",
+    "version": "0.40.26",
+    "released_at": "2026-12-24",
     "status": "active"
   },
-  "checked_at": "2026-12-22",
+  "checked_at": "2026-12-30",
   "sources": [
     "https://github.com/ollama/ollama/releases/tag/v0.30.0",
     "https://github.com/ollama/ollama/releases/tag/v0.40.0",
