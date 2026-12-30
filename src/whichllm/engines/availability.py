@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from whichllm.engines.cards import EngineCard, Platform
 from whichllm.hardware.types import GPUInfo, HardwareInfo
@@ -89,6 +89,39 @@ def availability(
             blocked.append(problem)
     reason = blocked[0] if blocked else "no build for this hardware"
     return Availability(card, None, reason)
+
+
+def listing_availability(
+    card: EngineCard, hardware: HardwareInfo, *, wsl: bool = False
+) -> Availability:
+    """A runner can use another GPU if the largest one lacks its accelerator.
+
+    Only the engine inventory asks this question. Leave existing model and
+    pack placement eligibility unchanged rather than assuming the smaller
+    GPU has enough memory for a particular model.
+    """
+    row = availability(card, hardware, wsl=wsl)
+    if card.kind != "runner" or len(hardware.gpus) < 2:
+        return row
+
+    def preference(result: Availability) -> int:
+        if result.platform is None:
+            return 0
+        return {"cpu": 1, "vulkan": 2}.get(result.platform.accel, 3)
+
+    # Prefer a native GPU accelerator to Vulkan or CPU. Among equally suitable
+    # GPUs, keep the largest, just as availability() already does.
+    gpus = sorted(hardware.gpus, key=lambda gpu: gpu.vram_bytes, reverse=True)
+    for gpu in gpus[1:]:
+        if preference(row) == 3:
+            break
+        candidate = availability(card, replace(hardware, gpus=[gpu]), wsl=wsl)
+        if preference(candidate) > preference(row):
+            reason = f"can use {gpu.name}"
+            if candidate.reason:
+                reason += f"; {candidate.reason}"
+            row = replace(candidate, reason=reason)
+    return row
 
 
 def runs_format(card: EngineCard, weights: str, hardware: HardwareInfo) -> bool:

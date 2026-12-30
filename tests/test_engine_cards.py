@@ -199,6 +199,30 @@ def test_engines_json_lists_where_each_engine_runs(monkeypatch):
     assert engines["llama.cpp"]["sources"]
 
 
+@pytest.mark.parametrize(
+    "gpu_names", [("RTX 5060", "Tesla P40"), ("Tesla P40", "RTX 5060")]
+)
+def test_engines_lists_cuda_on_a_smaller_compatible_gpu(monkeypatch, gpu_names):
+    monkeypatch.setattr(
+        "whichllm.hardware.detector.detect_hardware", lambda: _machine()
+    )
+    args = ["engines", "--gpu", gpu_names[0], "--gpu", gpu_names[1], "--json"]
+
+    result = CliRunner().invoke(app, args)
+
+    assert result.exit_code == 0, result.output
+    engines = {row["id"]: row for row in json.loads(result.output)["engines"]}
+    for engine in ("vllm", "sglang", "ik_llama.cpp", "jan"):
+        assert engines[engine]["runs"], engine
+        assert engines[engine]["accel"] == "cuda", engine
+        assert "RTX 5060" in engines[engine]["reason"], engine
+    # Engines able to use the largest card already need no alternate-device note.
+    assert engines["llama.cpp"]["accel"] == "cuda"
+    assert engines["llama.cpp"]["reason"] is None
+    # Fixed-model packs still use the existing placement/fit logic.
+    assert not engines["strata"]["runs"]
+
+
 def test_a_simulated_apple_gpu_is_treated_as_a_mac(monkeypatch):
     monkeypatch.setattr(
         "whichllm.hardware.detector.detect_hardware", lambda: _machine(os="linux")

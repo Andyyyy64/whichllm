@@ -104,6 +104,19 @@ def test_no_gpu_server_runs_on_native_windows_or_an_old_gpu():
     assert engines_for(row, _hardware(capability=(6, 1)), load_cards()) == []
 
 
+def test_a_model_fitting_only_the_old_gpu_gets_no_gpu_server():
+    hardware = _hardware(vram_list=(24, 8), capability=(6, 1))
+    hardware.gpus[1].compute_capability = (12, 0)
+    row = _row(_model("Qwen/Qwen3-32B-AWQ", 32))
+    row.vram_required_bytes = 20 * _GiB
+    row.vram_available_bytes = 24 * _GiB
+    row.placement = Placement(
+        kind="gpu", gpu_weight_bytes=18 * _GiB, cpu_weight_bytes=0
+    )
+
+    assert engines_for(row, hardware, load_cards()) == []
+
+
 def test_sglang_serves_mxfp4_only_on_hopper_and_newer():
     # Older cards unpack the experts to BF16, and Marlin refuses them.
     row = _row(_model("openai/gpt-oss-20b-MXFP4", 20))
