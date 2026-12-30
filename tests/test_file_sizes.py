@@ -246,6 +246,7 @@ def test_an_mtp_head_is_left_out_before_its_size_is_known():
     names = [
         "MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf",
         "mtp-Qwen4-35B-A3B-Q4_0.gguf",
+        "mtphead-Qwen4-35B-A3B-Q5_K.gguf",
         "Qwen4-35B-A3B-MTP-Q6_K.gguf",
         "Qwen4-35B-A3B-Q4_K_M.gguf",
     ]
@@ -253,4 +254,4 @@ def test_an_mtp_head_is_left_out_before_its_size_is_known():
 
     variants = _extract_gguf_variants(data, 56_000_000_000)
 
-    assert {v.filename for v in variants} == set(names[2:])
+    assert {v.filename for v in variants} == set(names[3:])

@@ -15,7 +15,7 @@ import httpx
 import pytest
 
 import whichllm.models.benchmark_sources as benchmark_sources
-from whichllm.models.benchmark import fetch_benchmark_scores
+from whichllm.models.benchmark import fetch_benchmark_scores, lookup_benchmark_evidence
 from whichllm.models.benchmark_sources import aa_index
 from whichllm.models.benchmark_sources.aa_index import (
     AA_INDEX_VERSION,
@@ -465,3 +465,31 @@ def test_releases_new_on_the_v5_1_leaderboard_are_mapped():
             aa_index._canonical_name(name)
         )
         assert repo in ids
+
+
+def test_muse_glimmer_1_5_keeps_its_own_live_score():
+    page = _rsc_page(
+        [
+            {"name": "Muse Glimmer (High)", "index": 6.0},
+            {"name": "Muse Glimmer 1.5 (Xhigh)", "index": 31.0},
+        ],
+        "5.1",
+    )
+
+    scores = _run_fetch(page)
+    original = "meta-models/Muse-Glimmer-30B"
+    current = "meta-models/Muse-Glimmer-1.5-30B"
+    assert {current, original}.issubset(scores.live)
+    assert scores[current] == _normalize_aa_index(
+        aa_index._on_snapshot_scale(31.0, "5.1")
+    )
+    assert scores[original] == _normalize_aa_index(
+        aa_index._on_snapshot_scale(6.0, "5.1")
+    )
+    assert scores[current] > scores[original]
+
+    evidence = lookup_benchmark_evidence(
+        "unsloth/Muse-Glimmer-1.5-30B-GGUF", current, scores, actual_params_b=30.0
+    )
+    assert evidence.score == scores[current]
+    assert evidence.source in {"variant", "base_model"}
