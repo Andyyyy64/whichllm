@@ -38,6 +38,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   larger than the card's VRAM and the card's memory is faster, so Strix
   Halo still keeps the fit next to a GT 1030. (#353)
 
+- Models from ten more makers are ranked by their GGUF files. Meta's
+  Muse-Glimmer-1.5-30B, Inkling-2-Mini, Ling-3.2-air, Nanbeige4.3-33B,
+  Hy4-flash, K2-Horizon, LFM3, MiniCPM5, Beam and Cohere's models were sized as
+  FP16 because their makers were missing from the official list, so on most
+  machines they dropped out or showed up only as a derivative.
+- A DSpark or DSpine2 draft head is no longer ranked as the model it speeds up,
+  such as tencent/Qwen4-35B-A3B-DSpine2-b8.
+
 ## [0.6.11] - 2026-12-24
 
 ### Added

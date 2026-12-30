@@ -21,6 +21,9 @@ _PREQUANTIZED_REPO_RE = re.compile(
     r"-(awq|gptq|bnb|fp8|fp16|bf16|mxfp4|nvfp4|int4|int8|4bit|8bit|gguf)$",
     re.IGNORECASE,
 )
+# llama.cpp has no support for these yet, so their GGUF uploads need a fork.
+# Inkling 1 (ggml-org/llama.cpp#32354); Inkling 2 runs.
+_NO_LLAMA_CPP_ARCHITECTURES = frozenset({"inkling"})
 # Sub-3-bit GGUFs lose 25-60% of model quality and rarely produce a
 # meaningfully better candidate than a smaller model at Q4_K_M. They are left
 # out unless explicitly requested via --quant.
@@ -58,7 +61,7 @@ def _synthesize_variants_for_official_repo(
     Skips repos that already advertise a specific quantization in their name
     (``...-AWQ``, ``...-GPTQ``, ``...-FP8`` etc.) — those are non-GGUF formats
     and synthesizing a Q4_K_M alternative would misrepresent what the repo
-    actually contains.
+    actually contains. Models llama.cpp cannot run are skipped as well.
 
     ``gguf_uploads`` are the catalog's GGUF quantizations of ``model``. When a
     quant resolves to one of their files and the index knows its real size,
@@ -75,6 +78,8 @@ def _synthesize_variants_for_official_repo(
     if org not in _OFFICIAL_ORGS:
         return []
     if _PREQUANTIZED_REPO_RE.search(model.id):
+        return []
+    if (model.architecture or "").lower() in _NO_LLAMA_CPP_ARCHITECTURES:
         return []
     out: list[GGUFVariant] = []
     uploaded: list[GGUFVariant] = []

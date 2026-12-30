@@ -26,6 +26,16 @@ _OFFICIAL_ORGS = frozenset(
         "allenai",
         "ibm-granite",
         "stepfun-ai",
+        "meta-models",
+        "thinkingmachines",
+        "inclusionAI",
+        "Nanbeige",
+        "tencent",
+        "IFM",
+        "LiquidAI",
+        "openbmb",
+        "reflection",
+        "CohereLabs",
     }
 )
 

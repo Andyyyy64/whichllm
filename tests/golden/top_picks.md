@@ -27,7 +27,7 @@ Catalog captured 2026-11-01 with whichllm 0.5.23 (fd64b46): 1430 models, 4729 be
 2. unsloth/gemma-4-12b-it-GGUF [IQ4_XS, full_gpu, 37.3 tok/s, score 68.1]
 3. google/gemma-4-26B-A4B-it [Q4_K_M, partial_offload, 11.0 tok/s, score 64.5]
 4. Qwen/Qwen3.5-9B [Q5_K_M, full_gpu, 36.2 tok/s, score 64.2]
-5. zai-org/GLM-4.7-Flash [Q5_K_M, partial_offload, 15.1 tok/s, score 62.3]
+5. IFM/K2-Horizon-MoVA-36B-A4B [Q4_K_M, partial_offload, 9.7 tok/s, score 63.7]
 
 ## rtx3060-12gb-win / general
 
@@ -155,7 +155,7 @@ Catalog captured 2026-11-01 with whichllm 0.5.23 (fd64b46): 1430 models, 4729 be
 2. Qwen/Qwen3.8-Flash-Next [IQ3_XXS, partial_offload, 8.9 tok/s, score 80.3]
 3. Qwen/Qwen3.6-35B-A3B [Q8_0, full_gpu, 59.3 tok/s, score 78.8]
 4. google/gemma-4-31B-it [Q5_K_M, full_gpu, 37.7 tok/s, score 77.8]
-5. google/gemma-4-26B-A4B-it [Q8_0, full_gpu, 81.5 tok/s, score 76.9]
+5. IFM/K2-Horizon-MoVA-36B-A4B [Q8_0, full_gpu, 55.0 tok/s, score 77.3]
 
 ## mixed-1660s-5060ti-win / general
 
@@ -171,7 +171,7 @@ Catalog captured 2026-11-01 with whichllm 0.5.23 (fd64b46): 1430 models, 4729 be
 2. unsloth/gemma-4-12b-it-GGUF [IQ4_XS, full_gpu, 35.7 tok/s, score 67.9]
 3. google/gemma-4-26B-A4B-it [Q4_K_M, partial_offload, 10.6 tok/s, score 64.4]
 4. Qwen/Qwen3.5-9B [Q5_K_M, full_gpu, 34.7 tok/s, score 64.1]
-5. zai-org/GLM-4.7-Flash [Q5_K_M, partial_offload, 14.3 tok/s, score 62.1]
+5. IFM/K2-Horizon-MoVA-36B-A4B [Q4_K_M, partial_offload, 9.0 tok/s, score 63.5]
 
 ## rx7900xtx-24gb-linux / general
 
@@ -233,9 +233,9 @@ Catalog captured 2026-11-01 with whichllm 0.5.23 (fd64b46): 1430 models, 4729 be
 
 1. Qwen/Qwen3.5-4B [Q6_K, full_gpu, 16.1 tok/s, score 57.5]
 2. google/gemma-3-4b-it [Q6_K, full_gpu, 17.7 tok/s, score 55.3]
-3. unsloth/gemma-4-E4B-it-GGUF [Q3_K_M, full_gpu, 14.0 tok/s, score 52.0]
-4. IFM/K2-Horizon-3.7B-GGUF [Q5_K_M, full_gpu, 15.6 tok/s, score 50.5]
-5. unsloth/gemma-4-E2B-it-GGUF [Q5_K_M, full_gpu, 16.9 tok/s, score 49.1]
+3. inclusionAI/Ling-3.0-tiny [Q3_K_M, full_gpu, 16.6 tok/s, score 52.1]
+4. unsloth/gemma-4-E4B-it-GGUF [Q3_K_M, full_gpu, 14.0 tok/s, score 52.0]
+5. IFM/K2-Horizon-3.7B-GGUF [Q5_K_M, full_gpu, 15.6 tok/s, score 51.5]
 
 ## m4-16gb-mac / general
 
@@ -243,31 +243,31 @@ Catalog captured 2026-11-01 with whichllm 0.5.23 (fd64b46): 1430 models, 4729 be
 2. Qwen/Qwen3.5-9B [Q6_K, full_gpu, 13.5 tok/s, score 61.4]
 3. openai/gpt-oss-20b [Q5_K_M, partial_offload, 21.6 tok/s, score 59.4]
 4. microsoft/phi-4 [Q4_K_M, full_gpu, 11.1 tok/s, score 56.1]
-5. Qwen/Qwen3-14B [Q4_K_M, full_gpu, 11.2 tok/s, score 55.1]
+5. inclusionAI/Ling-3.0-tiny [Q5_K_M, full_gpu, 20.8 tok/s, score 55.3]
 
 ## m3max-36gb-mac / general
 
 1. Qwen/Qwen3.8-27B [Q6_K, full_gpu, 10.6 tok/s, score 86.7]
 2. google/gemma-4-26B-A4B-it [Q6_K, full_gpu, 36.0 tok/s, score 76.2]
 3. Qwen/Qwen3.6-35B-A3B [Q4_K_M, full_gpu, 73.3 tok/s, score 76.1]
-4. google/gemma-4-31B-it [Q6_K, full_gpu, 10.0 tok/s, score 74.2]
-5. openai/gpt-oss-20b [Q8_0, full_gpu, 53.1 tok/s, score 70.0]
+4. IFM/K2-Horizon-MoVA-36B-A4B [Q4_K_M, full_gpu, 54.6 tok/s, score 74.6]
+5. google/gemma-4-31B-it [Q6_K, full_gpu, 10.0 tok/s, score 74.2]
 
 ## m4max-64gb-mac / general
 
 1. Qwen/Qwen3.8-27B [Q8_0, full_gpu, 15.9 tok/s, score 88.7]
 2. Qwen/Qwen3.6-35B-A3B [Q8_0, full_gpu, 51.2 tok/s, score 78.8]
-3. google/gemma-4-26B-A4B-it [Q8_0, full_gpu, 50.9 tok/s, score 76.9]
-4. google/gemma-4-31B-it [Q6_K, full_gpu, 17.9 tok/s, score 75.8]
-5. Qwen/Qwen3-Next-80B-A3B-Instruct [Q3_K_M, full_gpu, 54.8 tok/s, score 71.5]
+3. IFM/K2-Horizon-MoVA-36B-A4B [Q8_0, full_gpu, 47.4 tok/s, score 77.3]
+4. google/gemma-4-26B-A4B-it [Q8_0, full_gpu, 50.9 tok/s, score 76.9]
+5. google/gemma-4-31B-it [Q6_K, full_gpu, 17.9 tok/s, score 75.8]
 
 ## m4max-64gb-mac / coding
 
 1. Qwen/Qwen3.8-27B [Q8_0, full_gpu, 15.9 tok/s, score 86.9]
 2. google/gemma-4-31B-it [Q6_K, full_gpu, 17.9 tok/s, score 78.8]
 3. Qwen/Qwen3.6-35B-A3B [Q8_0, full_gpu, 51.2 tok/s, score 78.6]
-4. google/gemma-4-26B-A4B-it [Q8_0, full_gpu, 50.9 tok/s, score 77.4]
-5. Qwen/Qwen3-Coder-Next [Q3_K_M, full_gpu, 54.8 tok/s, score 74.2]
+4. IFM/K2-Horizon-MoVA-36B-A4B [Q8_0, full_gpu, 47.4 tok/s, score 77.5]
+5. google/gemma-4-26B-A4B-it [Q8_0, full_gpu, 50.9 tok/s, score 77.4]
 
 ## m4max-64gb-mac / vision
 
@@ -291,7 +291,7 @@ Catalog captured 2026-11-01 with whichllm 0.5.23 (fd64b46): 1430 models, 4729 be
 2. Qwen/Qwen3.6-35B-A3B [Q6_K, full_gpu, 40.8 tok/s, score 78.1]
 3. openai/gpt-oss-120b [Q8_0, full_gpu, 28.4 tok/s, score 77.6]
 4. Qwen/Qwen3.5-122B-A10B [Q5_K_M, full_gpu, 14.4 tok/s, score 76.6]
-5. google/gemma-4-26B-A4B-it [Q6_K, full_gpu, 29.3 tok/s, score 75.4]
+5. IFM/K2-Horizon-MoVA-36B-A4B [Q6_K, full_gpu, 30.4 tok/s, score 75.9]
 
 ## dgx-spark-128gb-linux / general
 
@@ -299,7 +299,7 @@ Catalog captured 2026-11-01 with whichllm 0.5.23 (fd64b46): 1430 models, 4729 be
 2. Qwen/Qwen3.6-35B-A3B [Q8_0, full_gpu, 39.9 tok/s, score 78.8]
 3. openai/gpt-oss-120b [Q8_0, full_gpu, 36.3 tok/s, score 78.5]
 4. Qwen/Qwen3.5-122B-A10B [Q6_K, full_gpu, 16.6 tok/s, score 77.7]
-5. google/gemma-4-26B-A4B-it [Q6_K, full_gpu, 40.0 tok/s, score 76.3]
+5. IFM/K2-Horizon-MoVA-36B-A4B [Q6_K, full_gpu, 41.6 tok/s, score 76.6]
 
 ## cpu-16gb-win / general
 
@@ -331,4 +331,4 @@ Catalog captured 2026-11-01 with whichllm 0.5.23 (fd64b46): 1430 models, 4729 be
 2. google/gemma-4-26B-A4B-it [Q4_K_M, cpu_only, 10.8 tok/s, score 40.6]
 3. Qwen/Qwen3-Next-80B-A3B-Instruct [Q4_K_M, cpu_only, 15.0 tok/s, score 39.7]
 4. openai/gpt-oss-20b [Q6_K, cpu_only, 11.8 tok/s, score 38.4]
-5. unsloth/gemma-4-12b-it-GGUF [IQ4_XS, cpu_only, 8.3 tok/s, score 36.8]
+5. IFM/K2-Horizon-MoVA-36B-A4B [Q5_K_M, cpu_only, 8.8 tok/s, score 37.9]
