@@ -169,10 +169,52 @@ def test_filters_apply_to_pack_rows():
     assert _rows(quant_filter="Q2_0")[0].pack_name == "ISTA-DASLab Q2_0"
 
 
-def test_a_model_the_ranking_has_gets_no_second_row():
-    ranked = _shown(1.0, family="qwen/qwen3.8-flash-next")
+def test_a_weak_row_of_the_same_family_does_not_hide_the_pack():
+    # llama.cpp may place only a small quant, or a derivative, of the model.
+    score = _rows()[0].quality_score
+    weak = _shown(score - 20, family="qwen/qwen3.8-flash-next")
 
-    assert _rows(shown=[ranked]) == []
+    assert [r.pack_name for r in _rows(shown=[weak])] == ["ISTA-DASLab IQ3_S"]
+
+
+def test_the_pack_an_engine_offers_does_not_depend_on_the_last_row(monkeypatch):
+    # 32 GB of RAM and a 24 GB GPU hold Gyro-M and read the others from the SSD.
+    # Even rated below them, Gyro-M is the pack to offer: it fits in memory.
+    from whichllm.engine import pack_ranking
+
+    real_row = pack_ranking._row
+
+    def low_in_memory(*args):
+        row = real_row(*args)
+        if row.pack_tier == "memory":
+            row.quality_score = 30.0
+        return row
+
+    monkeypatch.setattr(pack_ranking, "_row", low_in_memory)
+    pc = _machine(ram_gb=32, vram_gb=24)
+    in_memory = _rows(pc)[0]
+    from_ssd = _rows(pc, quant_filter="Q2_0")[0]
+    assert (in_memory.pack_tier, from_ssd.pack_tier) == ("memory", "ssd")
+    assert in_memory.quality_score < from_ssd.quality_score
+
+    between = (in_memory.quality_score + from_ssd.quality_score) / 2
+    assert _rows(pc, shown=[_shown(between)]) == []
+
+
+def test_asking_for_more_rows_keeps_the_first_ones():
+    score = _rows()[0].quality_score
+    weak = _shown(score - 20, family="qwen/qwen3.8-flash-next")
+    ranking = [_shown(score + 5), _shown(score - 5), _shown(score - 9), weak]
+
+    def ranked(top):
+        shown = ranking[:top]
+        return merge_pack_rows(shown, _rows(shown=shown), top)
+
+    names = [[(r.model.id, r.pack_name) for r in ranked(top)] for top in (2, 3, 4, 5)]
+    assert names[-1][1] == (BASE, "ISTA-DASLab IQ3_S")
+    assert all(rows == names[-1][: len(rows)] for rows in names)
+    # llama.cpp's own row stays in the longer list.
+    assert ranked(5)[-1] is weak
 
 
 def test_installed_is_known_only_when_detection_ran():

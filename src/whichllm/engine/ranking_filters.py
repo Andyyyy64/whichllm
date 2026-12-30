@@ -128,6 +128,10 @@ def _is_excluded_model(model_id: str) -> bool:
 # their target model; their size comes from the name, so they would otherwise
 # pass for the full model.
 DRAFT_NAME_RE = re.compile(r"(?i)dflash|(?:^|[-_.])draft(?:[-_.]|$)")
+# DSpark and DSpine2 heads are published in repos that hold no GGUF of a full
+# model. The same words on a repo that does hold one mean the head is bundled.
+_HEAD_ONLY_NAME_RE = re.compile(r"(?i)dspark|dspine")
+_HEAD_ONLY_ARCH_RE = re.compile(r"(?i)draft|dflash|dspark|dspine|assistantmodel")
 # Diffusion language models (DiffusionGemma, LLaDA, Dream) need their own
 # sampler; llama.cpp, LM Studio and Ollama do not run them as chat models.
 _DIFFUSION_RE = re.compile(r"(?i)diffusion|(?:^|[-_/])(llada|dream-v\d)")
@@ -137,6 +141,11 @@ def _is_auxiliary_model(model: ModelInfo) -> bool:
     """A draft head or a diffusion LM: not something to chat with directly."""
     name = model.id.rsplit("/", 1)[-1]
     if DRAFT_NAME_RE.search(name) or _DIFFUSION_RE.search(name):
+        return True
+    if not model.gguf_variants and (
+        _HEAD_ONLY_NAME_RE.search(name)
+        or _HEAD_ONLY_ARCH_RE.search(model.architecture or "")
+    ):
         return True
     model_type = model.shape.model_type if model.shape else ""
     return "diffusion" in (model_type or "").lower() or any(

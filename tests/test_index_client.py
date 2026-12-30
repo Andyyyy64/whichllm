@@ -109,8 +109,30 @@ def test_no_index_and_no_cache_means_live_fetch(server):
     assert index_client.load_index() is None
 
 
-def test_invalid_download_keeps_the_cached_index(server):
-    server["responses"] = [_ok(_payload()), (200, b"<html>maintenance</html>", {})]
+def _corrupt_index() -> bytes:
+    raw = bytearray(encode_index(_payload()))
+    # Keep the gzip header, but set the first DEFLATE block type to reserved.
+    raw[10] |= 0b110
+    return bytes(raw)
+
+
+def test_corrupt_cached_index_is_replaced_without_sending_its_etag(server):
+    server["responses"] = [_ok(_payload()), _ok(_payload("org/B-8B"), '"v2"')]
+    index_client.load_index()
+    index_client.INDEX_CACHE_FILE.write_bytes(_corrupt_index())
+
+    catalog = index_client.load_index()
+
+    assert server["requests"] == [(DEFAULT_INDEX_URL, None)] * 2
+    assert [m.id for m in catalog.models] == ["org/B-8B"]
+    assert index_client.load_index().models == catalog.models
+
+
+@pytest.mark.parametrize(
+    "body", [b"<html>maintenance</html>", _corrupt_index()], ids=["html", "bad-deflate"]
+)
+def test_invalid_download_keeps_the_cached_index(server, body):
+    server["responses"] = [_ok(_payload()), (200, body, {})]
     index_client.load_index()
 
     catalog = index_client.load_index(refresh=True)

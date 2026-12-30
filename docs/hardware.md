@@ -130,9 +130,22 @@ as Strix Halo, Ryzen AI MAX, Radeon 8050S, Radeon 8060S, Radeon 890M, and
 Radeon 780M are modeled as shared-memory systems. On Linux the GPU's memory is
 its BIOS carve-out plus the GTT, the system RAM the amdgpu driver lets it map
 (`mem_info_gtt_total` in sysfs; half of RAM by default, raised with
-`amdgpu.gttsize` or `ttm.pages_limit`). Without a GTT reading, a small
+`amdgpu.gttsize` or `ttm.pages_limit`).
+
+A model larger than that can still run. llama.cpp keeps the remaining layers on
+the CPU, in the RAM the GTT does not take, and the estimate treats it like the
+same split on a Mac.
+
+Without a GTT reading, a small
 aperture means whichllm uses the system memory pool for fit checks instead of
 treating it as a tiny discrete GPU.
+
+Next to a card with VRAM of its own, an APU is left out of the fit, GTT or
+not, when its carve-out is no larger than the card's VRAM and the card's memory
+is faster: the model runs on the card. A Radeon 780M with a 4 GB carve-out
+gives way to an RTX 4060. Strix Halo gives way to an RTX 4090 but keeps the
+fit next to a GT 1030, and an APU whose carve-out is larger than the card's
+VRAM stays in.
 
 ## Intel
 

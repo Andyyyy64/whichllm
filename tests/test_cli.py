@@ -163,6 +163,27 @@ def test_apply_gpu_overrides_updates_detected_shared_memory_gpu():
     assert hw.gpus[0].vram_overridden is True
 
 
+def test_vram_override_on_an_apu_moves_its_gtt_with_it():
+    hw = HardwareInfo(
+        gpus=[
+            GPUInfo(
+                name="Strix Halo",
+                vendor="amd",
+                vram_bytes=64 * 1024**3,
+                shared_memory=True,
+                gtt_bytes=62 * 1024**3,
+            )
+        ],
+        ram_bytes=126 * 1024**3,
+    )
+
+    _apply_gpu_overrides(hw, cpu_only=False, gpu=None, vram=100.0)
+
+    # The 2 GB carve-out stays, so 98 of the 100 GB come out of RAM.
+    assert hw.gpus[0].vram_bytes == 100 * 1024**3
+    assert hw.gpus[0].gtt_bytes == 98 * 1024**3
+
+
 def test_apply_gpu_overrides_updates_selected_detected_gpu_only():
     hw = HardwareInfo(
         gpus=[
@@ -382,6 +403,29 @@ def test_parse_memory_amount_supports_gb_mb_and_percent():
         _parse_memory_amount("10%", option_name="--x", total_bytes=20 * 1024**3)
         == 2 * 1024**3
     )
+
+
+@pytest.mark.parametrize("flag", ["--ram-budget", "--vram-headroom"])
+@pytest.mark.parametrize(
+    "value",
+    ["nan%", "inf%", "1e308%", "9" * 400 + "GB", "9" * 307 + "GB", "9" * 307 + "MB"],
+    ids=[
+        "nan-percent",
+        "inf-percent",
+        "overflow-percent",
+        "overflow-gb",
+        "scaled-gb",
+        "scaled-mb",
+    ],
+)
+def test_non_finite_memory_budgets_are_rejected(monkeypatch, flag, value):
+    monkeypatch.setattr(
+        "whichllm.hardware.detector.detect_hardware", lambda: _hw_with_gpu(16)
+    )
+    result = CliRunner().invoke(app, [flag, value])
+
+    assert result.exit_code == 1
+    assert f"{flag} must be a finite memory amount" in result.stdout
 
 
 def test_apply_memory_budgets_sets_vram_headroom_and_ram_budget():
@@ -1036,6 +1080,70 @@ def test_plan_display_plan_json_outputs_valid_json():
     assert "vram_by_quant" in data
     assert "gpu_compatibility" in data
     assert data["target_quant"] == "Q4_K_M"
+
+
+def test_plan_json_with_multiple_matches_outputs_valid_json(monkeypatch):
+    """`whichllm plan <query> --json` must not print match hints before JSON."""
+    import json as json_mod
+
+    from whichllm.models.fetcher import models_to_dicts
+
+    models = [
+        _make_model("Qwen/Qwen3-8B", downloads=5000),
+        _make_model("bartowski/Qwen3-8B-GGUF", downloads=3000),
+    ]
+
+    async def noop_shapes(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr("whichllm.models.index_client.load_index", lambda **_kw: None)
+    monkeypatch.setattr(
+        "whichllm.models.cache.load_cache",
+        lambda **_kw: models_to_dicts(models),
+    )
+    monkeypatch.setattr("whichllm.models.shape_fetch.fetch_family_shapes", noop_shapes)
+
+    result = CliRunner().invoke(app, ["plan", "qwen3 8b", "--json"])
+
+    assert result.exit_code == 0, result.stdout
+    assert "Found " not in result.stdout
+    data = json_mod.loads(result.stdout)
+    assert data["model"]["id"] == "Qwen/Qwen3-8B"
+
+
+def test_upgrade_json_with_unknown_gpu_outputs_valid_json(monkeypatch):
+    """`whichllm upgrade <bad-gpu> --json` must not print skip warnings before JSON."""
+    import json as json_mod
+
+    from whichllm.models.fetcher import models_to_dicts
+
+    models = [_make_model("Qwen/Qwen3-8B", downloads=5000)]
+
+    monkeypatch.setattr("whichllm.models.index_client.load_index", lambda **_kw: None)
+    monkeypatch.setattr(
+        "whichllm.models.cache.load_cache",
+        lambda **_kw: models_to_dicts(models),
+    )
+    monkeypatch.setattr(
+        "whichllm.models.benchmark.load_benchmark_cache",
+        lambda: {"Qwen/Qwen3-8B": 70.0},
+    )
+    monkeypatch.setattr("whichllm.models.benchmark.load_task_cache", lambda: {})
+    monkeypatch.setattr(
+        "whichllm.models.shape_fetch.attach_cached_shapes", lambda _models: None
+    )
+    monkeypatch.setattr(
+        "whichllm.hardware.detector.detect_hardware",
+        lambda: _hw_with_gpu(12),
+    )
+
+    result = CliRunner().invoke(app, ["upgrade", "nonexistent-gpu-xyz", "--json"])
+
+    assert result.exit_code == 0, result.stdout
+    assert "Skipping " not in result.stdout
+    data = json_mod.loads(result.stdout)
+    assert data["targets"] == []
+    assert data["current"]["top_model"] == "Qwen/Qwen3-8B"
 
 
 # --------------- helper tests ---------------

@@ -56,6 +56,19 @@ def test_draft_heads_and_diffusion_models_are_auxiliary():
     assert not _is_auxiliary_model(_model("org/Drafter-Writer-8B"))
 
 
+def test_draft_heads_in_repos_without_a_model_file_are_auxiliary():
+    """tencent/Qwen4-35B-A3B-DSpine2-b8 names the 35B it speeds up and was
+    ranked as that model."""
+    assert _is_auxiliary_model(_model("tencent/Qwen4-35B-A3B-DSpine2-b8", gguf=False))
+    assert _is_auxiliary_model(_model("openbmb/MiniCPM5-2B-DSpark", gguf=False))
+    for architecture in ("qwen4dspine2draftmodel", "museglimmerassistantmodel"):
+        head = _model("org/Qwen4-35B-A3B-b8", gguf=False)
+        head.architecture = architecture
+        assert _is_auxiliary_model(head)
+    # A repo with a GGUF of the full model only bundles the head.
+    assert not _is_auxiliary_model(_model("org/LFM3-VL-2B-DSpark-GGUF"))
+
+
 def test_auxiliary_models_are_never_ranked():
     draft = _model("AtomicChat/Qwen3-8B-DFlash-GGUF")
     diffusion = _model("google/diffusiongemma-26B-A4B-it")

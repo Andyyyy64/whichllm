@@ -10,6 +10,7 @@ import pytest
 from whichllm.engines import load_cards
 from whichllm.engines.cards import ENGINE_DIR, CardError, parse_card
 from whichllm.engines.packs import pack_fit, pack_options
+from whichllm.hardware.apple import default_gpu_working_set_bytes
 from whichllm.hardware.types import GPUInfo, HardwareInfo
 
 _GiB = 1024**3
@@ -246,6 +247,79 @@ def test_unified_memory_counts_once():
     assert pack_fit(pack, mac).tier == "ssd"
 
 
+def _mac(memory_gb):
+    gpu_gb = default_gpu_working_set_bytes(memory_gb * _GiB) / _GiB
+    return _machine(vram_gb=gpu_gb, ram_gb=memory_gb, vendor="apple", os="darwin")
+
+
+@pytest.mark.parametrize(
+    ("model", "pack", "tiers"),
+    [
+        # Strata's docs make SQ-10 for a 16 GB Mac, SQ-15 for 24 GB and SQ-20 for 32.
+        ("inkling-2-mini", "sq-10", {16: "memory", 24: "memory"}),
+        ("inkling-2-mini", "sq-15", {16: None, 24: "memory"}),
+        ("inkling-2-mini", "sq-20", {16: None, 24: None, 32: "memory"}),
+        # Its Mac guide streams a Qwen3.8 pack that does not stay in memory.
+        (
+            "qwen3.8-flash-next",
+            "q2_0",
+            {24: None, 32: "ssd", 64: "ssd", 96: "memory"},
+        ),
+        ("qwen3.8-flash-next", "iq3_xxs", {24: None, 64: "ssd", 96: "memory"}),
+        ("qwen3.8-flash-next", "gyro-s", {32: "ssd", 48: "ssd", 64: "memory"}),
+        ("qwen3.8-flash-next", "gyro-m", {96: "ssd", 128: "memory"}),
+        ("hy4-flash", "sq-128", {96: None, 128: "memory"}),
+    ],
+)
+def test_a_mac_is_judged_by_its_whole_memory(model, pack, tiers):
+    found = _pack("strata", model, pack)
+
+    assert {gb: pack_fit(found, _mac(gb)).tier for gb in tiers} == tiers
+
+
+def test_a_mac_that_is_too_small_says_which_mac_the_pack_needs():
+    fit = pack_fit(_pack("strata", "inkling-2-mini", "sq-15"), _mac(16))
+
+    assert fit.reason == "needs a Mac with 24 GB, this one has 16 GB"
+
+
+def test_gpu_and_ram_figures_add_up_where_the_gpu_shares_the_ram():
+    # SQ-15 takes 4 GB of a GPU and 15 GB of RAM.
+    pack = _pack("strata", "inkling-2-mini", "sq-15")
+    shared = _machine(vram_gb=16, ram_gb=16, os="linux")
+    shared.gpus[0].shared_memory = True
+    # A small card has its 4 GB apart, with or without an integrated GPU beside it.
+    pc = _machine(vram_gb=4, ram_gb=16)
+    both = _machine(vram_gb=4, ram_gb=16)
+    both.gpus.append(
+        GPUInfo(name="iGPU", vendor="intel", vram_bytes=0, shared_memory=True)
+    )
+
+    assert pack_fit(pack, shared).reason == (
+        "needs 19 GB of memory shared with the GPU, this machine has 16 GB"
+    )
+    assert pack_fit(pack, pc).tier == "memory"
+    assert pack_fit(pack, both).tier == "memory"
+
+
+def test_an_apus_carve_out_counts_beside_the_ram():
+    # A 128 GB Strix Halo with 96 GB set aside for the GPU shows 32 GB of RAM.
+    machine = _machine(vram_gb=96 + 15.6, ram_gb=31.2, vendor="amd", os="linux")
+    machine.gpus[0].shared_memory = True
+    machine.gpus[0].gtt_bytes = int(15.6 * _GiB)
+    compact = _pack("strata", "qwen4-35b-a3b", "compact")
+    maya = _pack("project-maya", "glm-5.3-flash", "glm-maya-s")
+
+    # 6 + 27 GB for the first, 128 GB of RAM and VRAM together for the second.
+    assert pack_fit(compact, machine).tier == "memory"
+    assert pack_fit(maya, machine).tier == "memory"
+
+    # Without the carve-out the GPU's memory is all RAM.
+    machine.gpus[0].vram_bytes = machine.gpus[0].gtt_bytes
+    assert pack_fit(compact, machine).tier is None
+    assert pack_fit(maya, machine).tier == "ssd"
+
+
 def test_a_ram_budget_caps_the_ram_a_pack_can_use():
     pack = _pack("strata", "qwen3.8-flash-next", "q2_0")
     machine = _machine()
@@ -308,7 +382,7 @@ def _abyss_packs_named_for_a_pc():
 
 
 @pytest.mark.parametrize(
-    ("model", "pack", "gpu_gb", "ram_gb"), _abyss_packs_named_for_a_pc()
+    ("model", "pack", "gpu_gb", "ram_gb"), list(_abyss_packs_named_for_a_pc())
 )
 def test_an_abyss_pack_runs_on_the_pc_it_is_named_for(model, pack, gpu_gb, ram_gb):
     # What such a PC reports: a "64 GB" one has about 62.5 GiB, a "16 GB" GPU 15.8.

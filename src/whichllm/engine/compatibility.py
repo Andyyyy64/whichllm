@@ -478,7 +478,13 @@ def check_compatibility(
         # CPU; they live in the same unified memory the GPU share comes from.
         offload_ram_available = max(0, usable_ram - fit_vram_available)
     elif best_gpu and best_gpu.shared_memory:
-        offload_ram_available = 0
+        # An AMD APU with a known GTT is limited the same way, and the GTT is
+        # the part of RAM the GPU already counts. The carve-out is not in
+        # ram_bytes. Without a GTT the GPU's memory is the whole RAM pool or a
+        # figure whose share of RAM is unknown, so nothing is added.
+        offload_ram_available = (
+            max(0, usable_ram - best_gpu.gtt_bytes) if best_gpu.gtt_bytes > 0 else 0
+        )
     else:
         offload_ram_available = usable_ram
 

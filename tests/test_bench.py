@@ -181,6 +181,37 @@ def test_llama_server_measures_and_stops(fake_llama):
     assert _gone(pid)
 
 
+def test_llama_server_ignores_proxy_for_its_own_loopback_process(
+    fake_llama, monkeypatch, fake_http
+):
+    # Proxy is another controlled local server, never a real network endpoint.
+    proxied_paths = []
+
+    class RefusingProxy(dict):
+        def __missing__(self, path):
+            proxied_paths.append(path)
+            return 503, {}
+
+    proxy = fake_http(RefusingProxy())
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"):
+        monkeypatch.delenv(name.lower(), raising=False)
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HTTP_PROXY", proxy.url)
+    with LlamaServer(fake_llama.command, load_timeout=3) as server:
+        assert server.version == "b9999-abcdef"
+        assert server.generate(64) == Sample(88.5, 64)
+    assert fake_llama.request()["n_predict"] == 64
+    assert not proxied_paths
+    assert _gone(fake_llama.pid())
+
+    # Other backends may use configured endpoints. Their default proxy
+    # behavior must remain: the proxy sees an absolute request URL.
+    configured = fake_http({"/generate": {}})
+    with pytest.raises(BenchError, match="answered 503"):
+        backends._post_json(f"{configured.url}/generate", {}, "configured runtime")
+    assert proxied_paths == [f"{configured.url}/generate"]
+
+
 @pytest.mark.parametrize("error", [RuntimeError, KeyboardInterrupt])
 def test_llama_server_stops_on_an_error_or_ctrl_c(fake_llama, error):
     with pytest.raises(error):
