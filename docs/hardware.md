@@ -140,6 +140,13 @@ Without a GTT reading, a small
 aperture means whichllm uses the system memory pool for fit checks instead of
 treating it as a tiny discrete GPU.
 
+Next to a card with VRAM of its own, an APU is left out of the fit, GTT or
+not, when its carve-out is smaller than the card's VRAM and the card's memory
+is faster: the model runs on the card. A Radeon 780M with a 4 GB carve-out
+gives way to an RTX 4060. Strix Halo gives way to an RTX 4090 but keeps the
+fit next to a GT 1030, and an APU whose carve-out is larger than the card's
+VRAM stays in.
+
 ## Intel
 
 Intel integrated GPUs are detected on Linux through `lspci` or sysfs, and on

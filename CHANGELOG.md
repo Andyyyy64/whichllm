@@ -26,6 +26,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   rows and gone with 25, because a weak llama.cpp row of the same family further
   down kept it out. It now gets its row when it outscores that one, and the
   llama.cpp row stays below it.
+- An AMD APU that gets its name from `lspci` has its GTT read too. sysfs
+  names only Strix Halo, so a Radeon 680M, 780M, 880M or 890M without
+  `rocm-smi` still got all of system RAM as GPU memory. On a 32 GB machine
+  whose GPU can map 15.8 GB, Qwen3.6-35B-A3B at Q5_K_M (25.9 GB) was a
+  full-GPU fit. (#353)
+- An APU next to a card with VRAM of its own no longer takes the fit over.
+  Counting the GTT made the APU the larger pool, so on a laptop with an
+  RTX 4060 every model was placed and timed on the Radeon iGPU and the
+  card was ignored. The APU is left out of the fit when its carve-out is
+  smaller than the card's VRAM and the card's memory is faster, so Strix
+  Halo still keeps the fit next to a GT 1030. (#353)
 
 ## [0.6.11] - 2026-12-24
 
