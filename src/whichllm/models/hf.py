@@ -125,6 +125,7 @@ _FRONTIER_MODEL_IDS = (
     "deepseek-ai/DeepSeek-R1-Distill-Qwen-14B",
     "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
     # Other current open releases
+    "meta-models/Muse-Glimmer-1.5-30B",
     "openai/gpt-oss-120b",
     "openai/gpt-oss-20b",
     "google/gemma-3-27b-it",

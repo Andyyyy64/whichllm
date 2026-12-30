@@ -65,3 +65,7 @@ def test_qwen4_takes_the_newest_qwen_bonus_without_moving_the_others():
 
 def test_the_index_fetches_qwen4():
     assert "Qwen/Qwen4-35B-A3B" in _FRONTIER_MODEL_IDS
+
+
+def test_the_index_fetches_muse_glimmer_1_5():
+    assert "meta-models/Muse-Glimmer-1.5-30B" in _FRONTIER_MODEL_IDS
