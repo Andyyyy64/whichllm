@@ -9,9 +9,10 @@ packed weights (nvidia's Qwen3.6-35B-A3B-NVFP4 was estimated at 10.5 GB and is
 23.4 GB). The index build reads the real sizes from the model detail endpoint
 (``blobs=true``). It reuses the previous index's sizes while a repository's
 commit is unchanged, and fetches at most ``MAX_SIZE_REQUESTS`` repositories per
-build, most downloaded first, to stay inside the Hub's rate limit (500 API
-calls per 5 minutes without a token). Once the Hub answers 429 it stops asking.
-The rest keep their estimates until a later build.
+build to stay inside the Hub's rate limit (500 API calls per 5 minutes without a
+token). Models with a lookup table go first, because their estimates are the
+furthest off, then the most downloaded. Once the Hub answers 429 it stops
+asking. The rest keep their estimates until a later build.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import httpx
 
 from whichllm.engine.quantization import infer_non_gguf_quant_type
 from whichllm.models.gguf import (
+    NO_LOOKUP_TABLE_RE,
     _extract_gguf_variants,
     extract_lookup_files,
     holds_no_whole_model,
@@ -64,6 +66,39 @@ def _needs_size(model: ModelInfo) -> bool:
     if model.gguf_variants:
         return any(v.is_estimated for v in model.gguf_variants)
     return is_quantized_checkpoint(model) and not model.weight_bytes
+
+
+def _count_table_in_estimates(model: ModelInfo) -> None:
+    """Add the lookup table to estimates made from the size in a name.
+
+    "Qwen4-35B-Alembic-v2" says 35B, and the 20.5B table comes on top of that:
+    its Q4_K_XL was estimated at 22 GB and is 37 GB. Readers of the index take
+    a table that stays on disk off the file's size, so without it they booked
+    10 GB for 22 GB of weights and ranked the upload first on 6 GB GPUs. A
+    count read from the file's metadata already matches what the file holds,
+    and files that ship their table apart keep their estimates.
+    """
+    from whichllm.engine.lookup import (
+        MIN_TABLE_BYTES_PER_PARAM,
+        counts_lookup_table,
+        lazy_lookup_params,
+        metadata_counts_table,
+    )
+
+    params = lazy_lookup_params(model)
+    if not params or model.lookup_files:
+        return
+    if metadata_counts_table(model) is not None or counts_lookup_table(model):
+        return
+    for variant in model.gguf_variants:
+        if not variant.is_estimated or variant.parts_missing:
+            continue
+        if NO_LOOKUP_TABLE_RE.search(variant.filename):
+            continue
+        per_param = variant.file_size_bytes / model.parameter_count
+        variant.file_size_bytes += int(
+            params * max(per_param, MIN_TABLE_BYTES_PER_PARAM)
+        )
 
 
 def _lookup_parts_unread(model: ModelInfo, prior: dict) -> bool:
@@ -153,6 +188,17 @@ async def fill_file_sizes(
     A repository whose GGUFs turn out too small to be the model, such as a LoRA
     published as "IQ3_S", is taken out of ``models``.
     """
+    report = await _read_file_sizes(models, previous, max_requests)
+    for model in models:
+        _count_table_in_estimates(model)
+    return report
+
+
+async def _read_file_sizes(
+    models: list[ModelInfo], previous: dict | None, max_requests: int
+) -> SizeReport:
+    from whichllm.engine.lookup import lazy_lookup_params
+
     report = SizeReport()
     known = {m["id"]: m for m in (previous or {}).get("models", []) if m.get("sha")}
     todo: list[ModelInfo] = []
@@ -169,7 +215,7 @@ async def fill_file_sizes(
             report.reused += 1
         else:
             todo.append(model)
-    todo.sort(key=lambda m: -m.downloads)
+    todo.sort(key=lambda m: (not lazy_lookup_params(m), -m.downloads))
     report.pending = max(0, len(todo) - max_requests)
     todo = todo[:max_requests]
     if not todo:

@@ -17,14 +17,14 @@ out.
 from __future__ import annotations
 
 from whichllm.constants import QUANT_BYTES_PER_WEIGHT
-from whichllm.models.gguf import NO_LOOKUP_TABLE_RE
+from whichllm.models.gguf import NO_LOOKUP_TABLE_RE, quant_table_key
 from whichllm.models.types import GGUFVariant, LookupFile, ModelInfo
 
 # llama.cpp's --lazy-mode auto leaves tensors over 4 GiB on disk.
 _LAZY_MIN_BYTES = 4 * 1024**3
 # GGUF uploads keep these tables at IQ4_NL or better (ISTA-DASLab's packs hold
 # the n-gram table at 4.5 bits whatever the rest of the file uses).
-_MIN_BYTES_PER_PARAM = 4.5 / 8
+MIN_TABLE_BYTES_PER_PARAM = 4.5 / 8
 # The rest of a checkpoint is never this small next to its table, so a file
 # the table would fill past this share does not hold it: the table ships as a
 # file of its own, or the file is the table alone.
@@ -109,7 +109,7 @@ def table_free_params(model: ModelInfo) -> int:
 def lazy_lookup_params(model: ModelInfo) -> int:
     """Lookup parameters a runtime leaves on disk, 0 when it keeps them."""
     params = lookup_params(model)
-    if params * _MIN_BYTES_PER_PARAM < _LAZY_MIN_BYTES:
+    if params * MIN_TABLE_BYTES_PER_PARAM < _LAZY_MIN_BYTES:
         return 0
     return params
 
@@ -141,7 +141,7 @@ def _marks_table_free_builds(model: ModelInfo) -> bool:
     return any(NO_LOOKUP_TABLE_RE.search(v.filename) for v in model.gguf_variants)
 
 
-def _metadata_counts_table(model: ModelInfo) -> bool | None:
+def metadata_counts_table(model: ModelInfo) -> bool | None:
     """Whether the repository's own metadata counts the lookup table.
 
     The Hub totals the tensors of the GGUF, so its count tells whether the
@@ -158,13 +158,15 @@ def _size_has_table(model: ModelInfo, variant: GGUFVariant) -> bool | None:
     """Whether ``variant`` is too large for its quant without the table.
 
     Xylolabs' IQ1_M is 22.9 GB where 35B at IQ1_M is 10.2 GB, and the table
-    adds 11.5 GB at least. None for a guessed size or an unknown quant.
+    adds 11.5 GB at least. A guessed size tells whether the guess counted the
+    table, not whether the file holds it. None for an unknown quant.
     """
-    per_weight = QUANT_BYTES_PER_WEIGHT.get(variant.quant_type)
-    if variant.is_estimated or per_weight is None:
+    key = quant_table_key(variant.quant_type, QUANT_BYTES_PER_WEIGHT)
+    per_weight = QUANT_BYTES_PER_WEIGHT.get(key)
+    if per_weight is None:
         return None
     without = table_free_params(model) * per_weight
-    smallest_table = lazy_lookup_params(model) * _MIN_BYTES_PER_PARAM
+    smallest_table = lazy_lookup_params(model) * MIN_TABLE_BYTES_PER_PARAM
     return variant.file_size_bytes > without + smallest_table / 2
 
 
@@ -193,7 +195,7 @@ def lazy_lookup_bytes(
         # about the others where builds without the table are marked "noPLE"
         # next to whole ones, as in agentionai's.
         if not _marks_table_free_builds(model):
-            counted = _metadata_counts_table(model)
+            counted = metadata_counts_table(model)
             # Yanyun233 keeps the table in another repository: 35.04B
             # parameters and a 19.6 GB Q4_K_M that read 8.0 GB.
             if counted is False:
@@ -208,7 +210,7 @@ def lazy_lookup_bytes(
                 if not held:
                     return 0
     total = table_free_params(model) + params
-    per_param = max(file_bytes / total, _MIN_BYTES_PER_PARAM)
+    per_param = max(file_bytes / total, MIN_TABLE_BYTES_PER_PARAM)
     table = int(params * per_param)
     if table > file_bytes * _MAX_FILE_SHARE:
         return 0
@@ -245,9 +247,9 @@ def leaves_lookup_out(model: ModelInfo, variant: GGUFVariant | None) -> bool:
         return False
     if NO_LOOKUP_TABLE_RE.search(variant.filename) or variant.parts_missing:
         return True
-    counted = _metadata_counts_table(model)
+    counted = metadata_counts_table(model)
     if counted is None and not model.lookup_files:
-        return _size_has_table(model, variant) is False
+        return not variant.is_estimated and _size_has_table(model, variant) is False
     if counted and not model.lookup_files:
         return False
     return lazy_lookup_bytes(model, variant.file_size_bytes, variant) == 0

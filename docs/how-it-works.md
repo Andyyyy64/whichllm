@@ -45,6 +45,11 @@ quality gate fails: failed catalog requests, too few models or benchmark ids,
 missing curated recent models, low shape coverage, or a large drop from the
 previous index. A failed build leaves the last good index online.
 
+The build also asks for base models that have a benchmark score and uploads in
+the catalog but appear in none of the Hub's lists themselves, up to 60 per
+build. Uploads inherit their base's score at a discount, so without the base
+the model would rank too low.
+
 GGUF repositories and pre-quantized checkpoints get their real file sizes.
 The Hub's model list names the files but not their sizes, so a live run
 estimates them from the parameter count, at the median bytes per parameter of
@@ -54,8 +59,8 @@ vocabularies. NVFP4 repos ran 2x low, because they report only part of their
 parameters.
 The build reads the sizes from each repository's detail page. It reuses the
 previous index's sizes while the repository's commit is unchanged, and asks
-about at most 300 repositories per build, most downloaded first, stopping at
-the Hub's rate limit. A variant's size counts its own file, or the parts of
+about at most 300 repositories per build, stopping at the Hub's rate limit.
+Models with a lookup table go first, then the most downloaded. A variant's size counts its own file, or the parts of
 one split file. Vision projectors, draft models and files too small to hold
 the model are not variants.
 

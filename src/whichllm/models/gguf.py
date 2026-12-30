@@ -15,9 +15,9 @@ _GGUF_SPLIT_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.IGNORECASE)
 # so does Qwen3.8-Flash-Next's n-gram table (agentionai's "-PLE-" file, or
 # a split part in an "ngram/" folder). A "-noPLE" build is the model.
 # llama.cpp looks for an MTP head under "mtp-<model>.gguf"; "MTP" later in the
-# name marks a whole model that has one.
+# name marks a whole model that has one. aidevgen spells it "mtphead-<model>".
 _AUXILIARY_GGUF_RE = re.compile(
-    r"mmproj|(?:^|/)mtp-"
+    r"mmproj|(?:^|/)mtp(?:[-_]?head)?-"
     r"|(?:^|[-_./])(?:dflash\d*|dspark|draft|engram|ngram|ple)(?:[-_./]|$)",
     re.IGNORECASE,
 )

@@ -42,6 +42,8 @@ def sources(monkeypatch):
         "benchmark_ids": [],
         "date_requests": [],
         "report_failed": [],
+        "hub": {},
+        "base_requests": [],
     }
 
     async def fake_fetch_models(*, include_vision, report):
@@ -67,6 +69,11 @@ def sources(monkeypatch):
         state["date_requests"].extend(model_ids)
         return {i: "2026-02-02T00:00:00.000Z" for i in model_ids}
 
+    async def fake_models_by_id(model_ids):
+        state["base_requests"].extend(model_ids)
+        return [state["hub"][i] for i in model_ids if i in state["hub"]]
+
+    monkeypatch.setattr(index_build, "fetch_models_by_id", fake_models_by_id)
     monkeypatch.setattr(index_build, "fetch_models", fake_fetch_models)
     monkeypatch.setattr(index_build, "fetch_benchmark_data", fake_benchmarks)
     monkeypatch.setattr(index_build, "fetch_family_shapes", fake_shapes)
@@ -106,6 +113,51 @@ def test_publish_dates_come_from_previous_index_first(sources):
     assert dates["org/A-8B"] == "2025-12-12T00:00:00.000Z"
     assert dates["org/B-8B"] == "2026-01-01T00:00:00.000Z"
     assert sources["date_requests"] == []
+
+
+def test_a_scored_base_missing_from_the_lists_is_fetched(sources):
+    # Qwen3.8-Flash-Next dropped off the Hub's lists while its uploads stayed.
+    sources["models"] += [
+        _model("quanter/Flash-80B-GGUF", base_model="org/Flash-80B"),
+        _model("other/Flash-80B-GGUF", base_model="org/flash-80b"),
+        _model("tuner/Gone-8B-tune", base_model="org/Gone-8B"),
+        _model("tuner/C-8B-tune", base_model="org/C-8B"),
+        _model("tuner/A-8B-tune", base_model="ORG/a-8b"),
+    ]
+    sources["scores"] |= {"org/Flash-80B": 91.7, "org/Gone-8B": 40.0}
+    sources["hub"] = {"org/Flash-80B": _model("org/Flash-80B")}
+
+    payload, report = asyncio.run(index_build.build_index())
+
+    # C-8B has no score, A-8B is listed already.
+    assert sources["base_requests"] == ["org/Flash-80B", "org/Gone-8B"]
+    assert "org/Flash-80B" in {m["id"] for m in payload["models"]}
+    assert payload["stats"]["bases_added"] == 1
+    # Gone-8B could not be read, which must not stop the build.
+    assert report.complete
+
+
+def test_a_renamed_base_is_added_once(sources):
+    # The Hub answers Meta-Llama-3.1-70B with the repository's current name.
+    sources["models"] += [
+        _model("a/Llama-GGUF", base_model="meta-llama/Meta-Llama-3.1-70B"),
+        _model("b/Llama-GGUF", base_model="meta-llama/Llama-3.1-70B"),
+        _model("c/A-GGUF", base_model="old/A-8B"),
+    ]
+    old, new = "meta-llama/Meta-Llama-3.1-70B", "meta-llama/Llama-3.1-70B"
+    sources["scores"] |= {old: 36.3, new: 29.9, "old/A-8B": 70.0}
+    sources["hub"] = {
+        old: _model(new),
+        new: _model(new),
+        "old/A-8B": _model("org/A-8B"),
+    }
+
+    payload, _ = asyncio.run(index_build.build_index())
+
+    ids = [m["id"] for m in payload["models"]]
+    assert ids.count(new) == 1
+    assert ids.count("org/A-8B") == 1
+    assert payload["stats"]["bases_added"] == 1
 
 
 def test_encoding_is_deterministic():
