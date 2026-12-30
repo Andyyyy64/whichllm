@@ -63,7 +63,6 @@ def test_strata_and_maya_carry_their_models():
     strata = {m.base for m in BY_ID["strata"].models}
     maya = {m.base for m in BY_ID["project-maya"].models}
 
-    # Strata stopped running DeepSeek V4.1 Flash after 0.2.13.
     assert strata == {
         "Qwen/Qwen3.8-Flash-Next",
         "ukisai/Swift1.5-Qwen3.8-Flash-Next",
@@ -71,7 +70,8 @@ def test_strata_and_maya_carry_their_models():
         "Qwen/Qwen4-35B-A3B",
         "ornith-ai/Ornith-1.5-35B-A3B",
         "mistralai/NemoChonk-Nano-95B-A7B-Preview",
-        "tencent/Hy4-flash",
+        "tencent/Hy4.1-flash",
+        "deepseek-ai/DeepSeek-V4.1-Flash-1214",
         "inclusionAI/Ling-3.2-air",
         "thinkingmachines/Inkling-2-Mini",
         "meta-models/Muse-Glimmer-1.5-30B",
@@ -268,7 +268,12 @@ def _mac(memory_gb):
         ("qwen3.8-flash-next", "iq3_xxs", {24: None, 64: "ssd", 96: "memory"}),
         ("qwen3.8-flash-next", "gyro-s", {32: "ssd", 48: "ssd", 64: "memory"}),
         ("qwen3.8-flash-next", "gyro-m", {96: "ssd", 128: "memory"}),
-        ("hy4-flash", "sq-128", {96: None, 128: "memory"}),
+        ("hy4.1-flash", "gsq-rco-q3_k_s", {48: None, 96: "ssd", 128: "memory"}),
+        (
+            "deepseek-v4.1-flash-1214",
+            "gsq-rco-iq1_s",
+            {48: None, 64: "ssd", 128: "memory"},
+        ),
     ],
 )
 def test_a_mac_is_judged_by_its_whole_memory(model, pack, tiers):
@@ -466,7 +471,7 @@ def test_maya_does_not_run_under_wsl():
 
 
 def test_ds4_needs_a_gpu_that_shares_system_ram():
-    pack = _pack("ds4", "qwen3.8-flash-next", "qwen38-q2")
+    pack = _pack("ds4", "qwen4-35b-a3b", "qwen4-35b-q4k")
     desktop = _machine(vram_gb=24, ram_gb=128, os="linux")
     mac = _machine(vram_gb=48, ram_gb=64, vendor="apple", os="darwin")
 
@@ -519,6 +524,34 @@ def test_mistral_5_nano_reads_experts_from_the_ssd_on_an_8_gb_gpu(
     pack = _pack("strata", "mistral-5-nano", "compact")
 
     assert pack_fit(pack, _machine(vram_gb=vram_gb, ram_gb=ram_gb)).tier == tier
+
+
+@pytest.mark.parametrize(
+    ("vram_gb", "ram_gb", "tier"),
+    [(8, 128, None), (12, 48, None), (12, 96, "ssd"), (24, 96, "memory")],
+)
+def test_strata_runs_deepseek_v4_1_flash_from_a_12_gb_gpu(vram_gb, ram_gb, tier):
+    pack = _pack("strata", "deepseek-v4.1-flash-1214", "gsq-rco-iq1_s")
+
+    assert pack_fit(pack, _machine(vram_gb=vram_gb, ram_gb=ram_gb)).tier == tier
+
+
+@pytest.mark.parametrize(
+    ("vram_gb", "ram_gb", "tier"),
+    [(12, 32, "ssd"), (12, 64, "memory"), (32, 32, "memory"), (8, 64, None)],
+)
+def test_strata_counts_ram_and_vram_together_for_hy4_1(vram_gb, ram_gb, tier):
+    pack = _pack("strata", "hy4.1-flash", "gsq-rco-iq2_xxs")
+
+    assert pack_fit(pack, _machine(vram_gb=vram_gb, ram_gb=ram_gb)).tier == tier
+
+
+def test_strata_leaves_the_n_gram_table_of_a_qwen4_gguf_on_the_ssd():
+    # The 21.8 GB table is not counted, so a 24 GB GPU does not need 43 GB of RAM.
+    pack = _pack("strata", "qwen4-35b-a3b", "gsq-rco-q4_k_s")
+
+    assert pack_fit(pack, _machine(vram_gb=24, ram_gb=16)).tier == "memory"
+    assert pack_fit(pack, _machine(vram_gb=8, ram_gb=16)).tier is None
 
 
 def test_inkling_2_small_needs_all_of_its_memory():

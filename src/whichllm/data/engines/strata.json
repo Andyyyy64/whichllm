@@ -6,11 +6,11 @@
   "evidence": "documented",
   "upstream": {
     "github": "Niko1221/Strata",
-    "version": "0.2.38",
-    "released_at": "2026-12-22",
+    "version": "0.2.46",
+    "released_at": "2026-12-29",
     "status": "active"
   },
-  "checked_at": "2026-12-22",
+  "checked_at": "2026-12-30",
   "sources": [
     "https://github.com/Niko1221/Strata/blob/main/README.md",
     "https://github.com/Niko1221/Strata/blob/main/terminal/setup.py",
@@ -27,8 +27,13 @@
     "https://huggingface.co/agentionai/Qwen3.8-Flash-Next-Gyro-GGUF",
     "https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
     "https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata",
+    "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
     "https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata",
-    "https://huggingface.co/strata-engine/Hy4-Flash-Strata",
+    "https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
+    "https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF",
+    "https://huggingface.co/AngelSlim/Hy4.1-flash-GGUF",
+    "https://huggingface.co/Xylolabs/Hy4.1-flash-GGUF",
+    "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
     "https://huggingface.co/strata-engine/Ling-3.2-Air-Strata",
     "https://huggingface.co/strata-engine/Inkling-2-Mini-Strata"
   ],
@@ -313,7 +318,7 @@
       "id": "qwen4-35b-a3b",
       "name": "Qwen4-35B-A3B",
       "base": "Qwen/Qwen4-35B-A3B",
-      "note": "RAM is what the setup counts, the model and its 11.5 GB n-gram table. Every pack starts on a 6 GB GPU, but on AMD the setup hints at 13, 22 and 29 GB for Compact, Balanced and Ultra. The Unsloth files take 20 to 27 GB more disk once they are prepared.",
+      "note": "RAM for Strata's own packs is what the setup counts, the model and its 11.5 GB n-gram table. The GGUF packs give RAM and VRAM together, as the setup's warning counts them, with the n-gram table on the SSD. Every pack starts on a 6 GB GPU, but on AMD the setup hints at 13, 22 and 29 GB for Compact, Balanced and Ultra. The GGUF files take 15 to 27 GB more disk once they are prepared. ISTA-DASLab's Q2_K_XL, IQ3_XXS and IQ3_S run too, and have no packs here because its newer files of the same sizes do.",
       "packs": [
         {
           "id": "compact",
@@ -343,12 +348,53 @@
           "note": "Made for a 32 GB GPU. Strata measures it a little closer to the original than Unsloth's UD-Q4_K_XL, so it is rated as Q4_K_M."
         },
         {
+          "id": "gsq-rco-iq2_s",
+          "name": "ISTA-DASLab IQ2_S",
+          "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+          "quant": "IQ2_S",
+          "launch": "strata launch --family qwen4-35b-a3b --model GSQ-RCO-IQ2_S",
+          "requires": {"disk_gb": 51.6, "vram_gb": 6, "memory_gb": 27}
+        },
+        {
+          "id": "gsq-rco-q3_k_xxs",
+          "name": "ISTA-DASLab Q3_K_XXS",
+          "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+          "quant": "IQ3_XXS",
+          "launch": "strata launch --family qwen4-35b-a3b --model GSQ-RCO-Q3_K_XXS",
+          "requires": {"disk_gb": 53.6, "vram_gb": 6, "memory_gb": 28},
+          "note": "About 3 bits a weight, so it is rated as IQ3_XXS."
+        },
+        {
+          "id": "gsq-rco-q3_k",
+          "name": "ISTA-DASLab Q3_K",
+          "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+          "quant": "Q3_K",
+          "launch": "strata launch --family qwen4-35b-a3b --model GSQ-RCO-Q3_K",
+          "requires": {"disk_gb": 58.8, "vram_gb": 6, "memory_gb": 30}
+        },
+        {
+          "id": "gsq-rco-q3_k_xl",
+          "name": "ISTA-DASLab Q3_K_XL",
+          "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+          "quant": "Q3_K_XL",
+          "launch": "strata launch --family qwen4-35b-a3b --model GSQ-RCO-Q3_K_XL",
+          "requires": {"disk_gb": 62.9, "vram_gb": 6, "memory_gb": 32}
+        },
+        {
+          "id": "gsq-rco-q4_k_s",
+          "name": "ISTA-DASLab Q4_K_S",
+          "repo": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+          "quant": "Q4_K_S",
+          "launch": "strata launch --family qwen4-35b-a3b --model GSQ-RCO-Q4_K_S",
+          "requires": {"disk_gb": 67.1, "vram_gb": 6, "memory_gb": 34}
+        },
+        {
           "id": "ud-q4_k_xl",
           "name": "Unsloth UD-Q4_K_XL",
           "repo": "unsloth/Qwen4-35B-A3B-GGUF",
           "quant": "Q4_K_XL",
           "launch": "strata launch --family qwen4-35b-a3b --model UD-Q4_K_XL",
-          "requires": {"disk_gb": 64.1, "vram_gb": 6, "ram_gb": 37}
+          "requires": {"disk_gb": 64.1, "vram_gb": 6, "memory_gb": 37}
         },
         {
           "id": "ud-iq4_xs",
@@ -356,7 +402,7 @@
           "repo": "unsloth/Qwen4-35B-A3B-GGUF",
           "quant": "IQ4_XS",
           "launch": "strata launch --family qwen4-35b-a3b --model UD-IQ4_XS",
-          "requires": {"disk_gb": 55.9, "vram_gb": 6, "ram_gb": 33}
+          "requires": {"disk_gb": 55.9, "vram_gb": 6, "memory_gb": 33}
         },
         {
           "id": "ud-iq3_xxs",
@@ -364,7 +410,7 @@
           "repo": "unsloth/Qwen4-35B-A3B-GGUF",
           "quant": "IQ3_XXS",
           "launch": "strata launch --family qwen4-35b-a3b --model UD-IQ3_XXS",
-          "requires": {"disk_gb": 49.1, "vram_gb": 6, "ram_gb": 29}
+          "requires": {"disk_gb": 49.1, "vram_gb": 6, "memory_gb": 30}
         }
       ]
     },
@@ -375,9 +421,9 @@
       "platforms": [
         {"os": ["linux", "windows"], "accel": "cuda", "min_compute_capability": "7.5"},
         {"os": ["linux", "windows"], "accel": "rocm"},
-        {"os": ["windows"], "accel": "sycl", "note": "Arc Pro B70"}
+        {"os": ["linux", "windows"], "accel": "sycl", "note": "Arc Pro B70"}
       ],
-      "note": "Disk includes the drafter and the vision file. It also runs on a Mac with macOS 27 or newer, from 64 GB for Compact and 96 GB for Ultra, which these packs do not cover.",
+      "note": "Disk includes the drafter and the vision file. ISTA-DASLab's packs give RAM and VRAM together. It also runs on a Mac with macOS 27 or newer, from 48 GB for ISTA-DASLab's IQ2_XXS and IQ2_XS, 64 GB for its larger ones and Compact and 96 GB for Ultra, which these packs do not cover.",
       "packs": [
         {
           "id": "compact",
@@ -398,58 +444,194 @@
           "docs_speed": {"tok_per_sec": 214, "hardware": "RTX 5090 32 GB, no drafter"},
           "requires": {"disk_gb": 53.5, "vram_gb": 8, "ram_gb": 48, "memory_gb": 58, "ssd": {"ram_gb": 16, "vram_gb": 8}},
           "note": "Its experts take 4.02 bits a weight, a little under the original MXFP4, so it is rated as Q3_K_M."
+        },
+        {
+          "id": "gsq-rco-iq3_s",
+          "name": "ISTA-DASLab IQ3_S",
+          "repo": "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
+          "quant": "IQ3_S",
+          "launch": "strata launch --family nemochonk --model GSQ-RCO-IQ3_S",
+          "docs_speed": {"tok_per_sec": 216.5, "hardware": "RTX 5090 32 GB, no drafter"},
+          "requires": {"disk_gb": 42.8, "vram_gb": 8, "memory_gb": 46, "ssd": {"ram_gb": 16, "vram_gb": 8}}
+        },
+        {
+          "id": "gsq-rco-iq3_xxs",
+          "name": "ISTA-DASLab IQ3_XXS",
+          "repo": "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
+          "quant": "IQ3_XXS",
+          "launch": "strata launch --family nemochonk --model GSQ-RCO-IQ3_XXS",
+          "docs_speed": {"tok_per_sec": 203.3, "hardware": "RTX 5090 32 GB, no drafter"},
+          "requires": {"disk_gb": 39.9, "vram_gb": 8, "memory_gb": 43, "ssd": {"ram_gb": 16, "vram_gb": 8}}
+        },
+        {
+          "id": "gsq-rco-iq2_s",
+          "name": "ISTA-DASLab IQ2_S",
+          "repo": "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
+          "quant": "IQ2_S",
+          "launch": "strata launch --family nemochonk --model GSQ-RCO-IQ2_S",
+          "docs_speed": {"tok_per_sec": 263.9, "hardware": "RTX 5090 32 GB, no drafter"},
+          "requires": {"disk_gb": 36.9, "vram_gb": 8, "memory_gb": 41, "ssd": {"ram_gb": 16, "vram_gb": 8}}
+        },
+        {
+          "id": "gsq-rco-iq2_xs",
+          "name": "ISTA-DASLab IQ2_XS",
+          "repo": "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
+          "quant": "IQ2_XS",
+          "launch": "strata launch --family nemochonk --model GSQ-RCO-IQ2_XS",
+          "docs_speed": {"tok_per_sec": 303.8, "hardware": "RTX 5090 32 GB, no drafter"},
+          "requires": {"disk_gb": 33.9, "vram_gb": 8, "memory_gb": 38, "ssd": {"ram_gb": 16, "vram_gb": 8}}
+        },
+        {
+          "id": "gsq-rco-iq2_xxs",
+          "name": "ISTA-DASLab IQ2_XXS",
+          "repo": "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
+          "quant": "IQ2_XXS",
+          "launch": "strata launch --family nemochonk --model GSQ-RCO-IQ2_XXS",
+          "docs_speed": {"tok_per_sec": 277.8, "hardware": "RTX 5090 32 GB, no drafter"},
+          "requires": {"disk_gb": 31, "vram_gb": 8, "memory_gb": 35, "ssd": {"ram_gb": 16, "vram_gb": 8}}
         }
       ]
     },
     {
-      "id": "hy4-flash",
-      "name": "Hy4-Flash",
-      "base": "tencent/Hy4-flash",
+      "id": "hy4.1-flash",
+      "name": "Hy4.1-Flash",
+      "base": "tencent/Hy4.1-flash",
+      "note": "RAM and VRAM together, as the setup counts them for 128K of context. The Engram table, 36 to 127 GB of the download, stays on the SSD, and so do experts that do not fit. Disk includes the drafter and the vision file. Strata no longer offers its Hy4.0 packs, though it still runs ones already on disk.",
+      "packs": [
+        {
+          "id": "gsq-rco-iq2_xxs",
+          "name": "ISTA-DASLab IQ2_XXS",
+          "repo": "ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF",
+          "quant": "IQ2_XXS",
+          "launch": "strata launch --family hy4-flash --model GSQ-RCO-IQ2_XXS",
+          "docs_speed": {"tok_per_sec": 31, "hardware": "RTX 5070 12 GB, 64 GB RAM, with its drafter"},
+          "requires": {"disk_gb": 172.8, "vram_gb": 12, "memory_gb": 52, "mac_gb": 96, "ssd": {"ram_gb": 32, "vram_gb": 12, "mac_gb": 64}, "nvme": true}
+        },
+        {
+          "id": "gsq-rco-iq2_s",
+          "name": "ISTA-DASLab IQ2_S",
+          "repo": "ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF",
+          "quant": "IQ2_S",
+          "launch": "strata launch --family hy4-flash --model GSQ-RCO-IQ2_S",
+          "requires": {"disk_gb": 182.5, "vram_gb": 12, "memory_gb": 61, "mac_gb": 96, "ssd": {"ram_gb": 32, "vram_gb": 12, "mac_gb": 64}, "nvme": true}
+        },
+        {
+          "id": "gsq-rco-q2_k_xl",
+          "name": "ISTA-DASLab Q2_K_XL",
+          "repo": "ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF",
+          "quant": "Q2_K_XL",
+          "launch": "strata launch --family hy4-flash --model GSQ-RCO-Q2_K_XL",
+          "requires": {"disk_gb": 187.3, "vram_gb": 12, "memory_gb": 65, "mac_gb": 96, "ssd": {"ram_gb": 32, "vram_gb": 12, "mac_gb": 64}, "nvme": true}
+        },
+        {
+          "id": "gsq-rco-q3_k_s",
+          "name": "ISTA-DASLab Q3_K_S",
+          "repo": "ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF",
+          "quant": "Q3_K_S",
+          "launch": "strata launch --family hy4-flash --model GSQ-RCO-Q3_K_S",
+          "docs_speed": {"tok_per_sec": 23.9, "hardware": "RTX 3060 12 GB, 256 GB RAM, with its drafter"},
+          "requires": {"disk_gb": 197.1, "vram_gb": 12, "memory_gb": 74, "mac_gb": 128, "ssd": {"ram_gb": 32, "vram_gb": 12, "mac_gb": 64}, "nvme": true}
+        },
+        {
+          "id": "iq2_ch",
+          "name": "AngelSlim IQ2_CH",
+          "repo": "AngelSlim/Hy4.1-flash-GGUF",
+          "quant": "IQ2_M",
+          "launch": "strata launch --family hy4-flash --model IQ2_CH",
+          "docs_speed": {"tok_per_sec": 24.9, "hardware": "RTX 4090 24 GB, no drafter"},
+          "requires": {"disk_gb": 128.0, "vram_gb": 12, "memory_gb": 69, "mac_gb": 96, "ssd": {"ram_gb": 32, "vram_gb": 12, "mac_gb": 64}, "nvme": true},
+          "note": "Its experts mix IQ2_XXS and IQ3_XXS, so it is rated as IQ2_M."
+        },
+        {
+          "id": "iq2_ah",
+          "name": "AngelSlim IQ2_AH",
+          "repo": "AngelSlim/Hy4.1-flash-GGUF",
+          "quant": "IQ2_M",
+          "launch": "strata launch --family hy4-flash --model IQ2_AH",
+          "requires": {"disk_gb": 136.9, "vram_gb": 12, "memory_gb": 77, "mac_gb": 128, "ssd": {"ram_gb": 32, "vram_gb": 12, "mac_gb": 64}, "nvme": true},
+          "note": "Its experts mix IQ2_XXS and Q4_K, so it is rated as IQ2_M."
+        },
+        {
+          "id": "q4_k_m",
+          "name": "AngelSlim Q4_K_M",
+          "repo": "AngelSlim/Hy4.1-flash-GGUF",
+          "quant": "Q4_K_M",
+          "launch": "strata launch --family hy4-flash --model Q4_K_M",
+          "requires": {"disk_gb": 170.2, "vram_gb": 12, "memory_gb": 140, "mac_gb": 192, "ssd": {"ram_gb": 32, "vram_gb": 12, "mac_gb": 64}, "nvme": true},
+          "note": "The setup asks for 128 GB of RAM next to the GPU, and reads some experts from the SSD where a 128 GB machine shares its memory with the GPU."
+        },
+        {
+          "id": "iq2_m",
+          "name": "Xylolabs IQ2_M",
+          "repo": "Xylolabs/Hy4.1-flash-GGUF",
+          "quant": "IQ2_M",
+          "launch": "strata launch --family hy4-flash --model IQ2_M",
+          "requires": {"disk_gb": 93.8, "vram_gb": 12, "memory_gb": 63, "mac_gb": 96, "ssd": {"ram_gb": 32, "vram_gb": 12, "mac_gb": 64}, "nvme": true}
+        },
+        {
+          "id": "iq3_xxs",
+          "name": "Xylolabs IQ3_XXS",
+          "repo": "Xylolabs/Hy4.1-flash-GGUF",
+          "quant": "IQ3_XXS",
+          "launch": "strata launch --family hy4-flash --model IQ3_XXS",
+          "requires": {"disk_gb": 102.4, "vram_gb": 12, "memory_gb": 71, "mac_gb": 96, "ssd": {"ram_gb": 32, "vram_gb": 12, "mac_gb": 64}, "nvme": true}
+        },
+        {
+          "id": "iq3_s",
+          "name": "Xylolabs IQ3_S",
+          "repo": "Xylolabs/Hy4.1-flash-GGUF",
+          "quant": "IQ3_S",
+          "launch": "strata launch --family hy4-flash --model IQ3_S",
+          "requires": {"disk_gb": 109.8, "vram_gb": 12, "memory_gb": 77, "mac_gb": 128, "ssd": {"ram_gb": 32, "vram_gb": 12, "mac_gb": 64}, "nvme": true}
+        },
+        {
+          "id": "iq4_xs",
+          "name": "Xylolabs IQ4_XS",
+          "repo": "Xylolabs/Hy4.1-flash-GGUF",
+          "quant": "IQ4_XS",
+          "launch": "strata launch --family hy4-flash --model IQ4_XS",
+          "requires": {"disk_gb": 124.5, "vram_gb": 12, "memory_gb": 91, "mac_gb": 128, "ssd": {"ram_gb": 32, "vram_gb": 12, "mac_gb": 64}, "nvme": true}
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4.1-flash-1214",
+      "name": "DeepSeek V4.1 Flash",
+      "base": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
       "platforms": [
         {"os": ["linux", "windows"], "accel": "cuda", "min_compute_capability": "7.5"},
         {"os": ["linux", "windows"], "accel": "rocm"},
+        {"os": ["windows"], "accel": "sycl"},
         {"os": ["darwin"], "accel": "metal"}
       ],
-      "note": "The number in a pack's name is the RAM it is made for. The Engram table, 67.6 GB, stays on the SSD.",
+      "note": "RAM and VRAM together, as the setup counts them. The 111 GB Engram table stays on the SSD. Disk includes the drafter and the vision file. On Intel Arc it runs on Windows only.",
       "packs": [
         {
-          "id": "sq-64",
-          "name": "Strata SQ-64",
-          "repo": "strata-engine/Hy4-Flash-Strata",
-          "quant": "IQ2_M",
-          "launch": "strata launch --family hy4-flash --model SQ-64",
-          "docs_speed": {"tok_per_sec": 44, "hardware": "RTX 5080 16 GB, 64 GB RAM, with its DFly2 drafter"},
-          "requires": {"disk_gb": 130.5, "vram_gb": 8, "ram_gb": 64, "memory_gb": 72, "ssd": {"ram_gb": 32, "vram_gb": 12}, "nvme": true},
-          "note": "About 3 bits a weight, so it is rated as IQ2_M."
+          "id": "gsq-rco-iq1_s",
+          "name": "ISTA-DASLab IQ1_S",
+          "repo": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+          "quant": "IQ1_S",
+          "launch": "strata launch --family deepseek41 --model GSQ-RCO-IQ1_S",
+          "docs_speed": {"tok_per_sec": 49.7, "hardware": "RTX 5090 32 GB, no drafter"},
+          "requires": {"disk_gb": 223.5, "vram_gb": 12, "memory_gb": 114, "mac_gb": 128, "ssd": {"ram_gb": 64, "vram_gb": 12, "mac_gb": 64}, "nvme": true}
         },
         {
-          "id": "sq-96",
-          "name": "Strata SQ-96",
-          "repo": "strata-engine/Hy4-Flash-Strata",
-          "quant": "IQ3_S",
-          "launch": "strata launch --family hy4-flash --model SQ-96",
-          "requires": {"disk_gb": 158.1, "vram_gb": 8, "ram_gb": 96, "memory_gb": 104, "nvme": true},
-          "note": "About 4.6 bits a weight, but its card measures more drift than that suggests, so it is rated as IQ3_S."
+          "id": "gsq-rco-iq1_m",
+          "name": "ISTA-DASLab IQ1_M",
+          "repo": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+          "quant": "IQ1_M",
+          "launch": "strata launch --family deepseek41 --model GSQ-RCO-IQ1_M",
+          "docs_speed": {"tok_per_sec": 25, "hardware": "RTX 3090 24 GB, no drafter"},
+          "requires": {"disk_gb": 240.7, "vram_gb": 12, "memory_gb": 130, "mac_gb": 192, "ssd": {"ram_gb": 64, "vram_gb": 12, "mac_gb": 64}, "nvme": true}
         },
         {
-          "id": "sq-128",
-          "name": "Strata SQ-128",
-          "repo": "strata-engine/Hy4-Flash-Strata",
-          "quant": "IQ4_XS",
-          "launch": "strata launch --family hy4-flash --model SQ-128",
-          "requires": {"disk_gb": 182.2, "vram_gb": 8, "ram_gb": 128, "memory_gb": 128, "nvme": true},
-          "note": "About 5.8 bits a weight, but its card measures more drift than that suggests, so it is rated as IQ4_XS."
-        },
-        {
-          "id": "q4_k_m-mtp",
-          "name": "AngelSlim Q4_K_M",
-          "repo": "AngelSlim/Hy4-flash-GGUF",
-          "quant": "Q4_K_M",
-          "launch": "strata launch --family hy4-flash --model Q4_K_M_MTP_Q8_0",
-          "requires": {"disk_gb": 165.9, "vram_gb": 16, "ram_gb": 128, "nvme": true},
-          "platforms": [
-            {"os": ["linux", "windows"], "accel": "cuda", "min_compute_capability": "7.5"}
-          ]
+          "id": "gsq-rco-iq2_xxs",
+          "name": "ISTA-DASLab IQ2_XXS",
+          "repo": "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF",
+          "quant": "IQ2_XXS",
+          "launch": "strata launch --family deepseek41 --model GSQ-RCO-IQ2_XXS",
+          "docs_speed": {"tok_per_sec": 17, "hardware": "RTX 4090 24 GB, no drafter"},
+          "requires": {"disk_gb": 258.4, "vram_gb": 12, "memory_gb": 147, "mac_gb": 192, "ssd": {"ram_gb": 64, "vram_gb": 12, "mac_gb": 64}, "nvme": true}
         }
       ]
     },
@@ -558,5 +740,5 @@
       ]
     }
   ],
-  "note": "Runs a short list of models, nearly all of them MoE, and keeps the experts in RAM. Packs from ISTA-DASLab, Unsloth, UkisAI, Ornith AI, AngelSlim and agentionai are ordinary GGUFs, so llama.cpp loads most of them too, but needs more memory. Since 0.2.11 it also runs seven of Unsloth's re-uploaded Qwen3.8-Flash-Next files, UD-IQ1_M to UD-IQ4_XS-v31. Its setup asks 48 GB of RAM for each of them and reads the experts that do not fit from the SSD, but says how much holds them all only for UD-IQ1_M, about 50 GB. Strata's own packs, such as SQ-96 or Compact, are in its own format. Each is rated as a GGUF type that both its size and its measured closeness reach."
+  "note": "Runs a short list of models, nearly all of them MoE, and keeps the experts in RAM. Packs from ISTA-DASLab, Unsloth, UkisAI, Ornith AI, AngelSlim, Xylolabs and agentionai are ordinary GGUFs, so llama.cpp loads most of them too, but needs more memory. Since 0.2.11 it also runs seven of Unsloth's re-uploaded Qwen3.8-Flash-Next files, UD-IQ1_M to UD-IQ4_XS-v31. Its setup asks 48 GB of RAM for each of them and reads the experts that do not fit from the SSD, but says how much holds them all only for UD-IQ1_M, about 50 GB. Strata's own packs, such as SQ-96 or Compact, are in its own format. Each is rated as a GGUF type that both its size and its measured closeness reach."
 }
