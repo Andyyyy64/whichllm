@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import shutil
 
@@ -40,7 +41,7 @@ def _parse_memory_amount(
         if pct < 0:
             console.print(f"[red]Error:[/] {option_name} must be non-negative.")
             raise typer.Exit(code=1)
-        return int(total_bytes * pct / 100.0)
+        return _finite_memory_bytes(total_bytes * pct / 100.0, option_name)
 
     match = _MEMORY_RE.match(raw)
     if not match:
@@ -57,8 +58,15 @@ def _parse_memory_amount(
         raise typer.Exit(code=1)
 
     if unit in {"gib", "gb", "g"}:
-        return int(number * _GiB)
-    return int(number * 1024**2)
+        return _finite_memory_bytes(number * _GiB, option_name)
+    return _finite_memory_bytes(number * 1024**2, option_name)
+
+
+def _finite_memory_bytes(value: float, option_name: str) -> int:
+    if not math.isfinite(value):
+        console.print(f"[red]Error:[/] {option_name} must be a finite memory amount.")
+        raise typer.Exit(code=1)
+    return int(value)
 
 
 def _auto_vram_headroom(vram_bytes: int) -> int:
