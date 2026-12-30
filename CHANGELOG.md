@@ -6,13 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.6.12] - 2026-12-30
+
 ### Fixed
 
 - An AMD APU can keep the layers its GPU has no room for on the CPU, as a Mac
   already could. With the GTT known, as on Strix Halo, every model larger than
   the GPU's memory counted as CPU only, although llama.cpp splits those between
   the GPU and the CPU. `--vram` on such an APU now changes how much RAM is left
-  for the CPU as well.
+  for the CPU as well. (#357)
 - A pack of an engine that brings its own models no longer counts a Mac's
   memory twice. Strata's SQ-15 of Inkling-2-Mini takes 4 GB of a GPU and 15 GB
   of RAM, so a 16 GB Mac was told it fits and got it as the first pick. It
@@ -20,12 +22,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   its own memory rule where the docs give none, and the Qwen3.8-Flash-Next
   packs that do not stay in memory there are listed as read from the SSD. On
   other GPUs that share the system RAM the two figures are added up, and the
-  memory a Strix Halo's BIOS sets aside for the GPU is counted.
+  memory a Strix Halo's BIOS sets aside for the GPU is counted. (#370)
 - `--top` no longer changes which model comes first. A model another engine
   runs, such as Inkling-2-Mini with Strata on a 6 GB GPU, was first with ten
   rows and gone with 25, because a weak llama.cpp row of the same family further
   down kept it out. It now gets its row when it outscores that one, and the
-  llama.cpp row stays below it.
+  llama.cpp row stays below it. (#371)
 - An AMD APU that gets its name from `lspci` has its GTT read too. sysfs
   names only Strix Halo, so a Radeon 680M, 780M, 880M or 890M without
   `rocm-smi` still got all of system RAM as GPU memory. On a 32 GB machine
@@ -41,21 +43,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   Muse-Glimmer-1.5-30B, Inkling-2-Mini, Ling-3.2-air, Nanbeige4.3-33B,
   Hy4-flash, K2-Horizon, LFM3, MiniCPM5, Beam and Cohere's models were sized as
   FP16 because their makers were missing from the official list, so on most
-  machines they dropped out or showed up only as a derivative.
+  machines they dropped out or showed up only as a derivative. (#372)
 - A DSpark or DSpine2 draft head is no longer ranked as the model it speeds up,
-  such as tencent/Qwen4-35B-A3B-DSpine2-b8.
+  such as tencent/Qwen4-35B-A3B-DSpine2-b8. (#372)
 - Map Muse Glimmer 1.5's AA leaderboard score to its own model repository and
   fetch that base explicitly, so compatible quantized variants can inherit
   the score instead of being unscored. (#361)
 - Qwen3.8-Flash-Next dropped out of the rankings when it left the Hub's lists,
   while uploads based on it stayed. The index build now fetches base models
   that have a benchmark score when only their uploads are listed. This also
-  adds Ling-3.2-air, Nanbeige4.3-33B and gemma-4-E4B-it.
+  adds Ling-3.2-air, Nanbeige4.3-33B and gemma-4-E4B-it. (#368)
 - Qwen4 uploads whose file sizes the index had not read yet could rank first
   on machines they do not fit. Their sizes were estimated without the 20.5B
   lookup table, and the ranking then took the table off anyway, so
-  Qwen4-35B-Alembic-v2 was booked at 10 GB instead of 22 GB.
+  Qwen4-35B-Alembic-v2 was booked at 10 GB instead of 22 GB. (#368)
 - An MTP head published as `mtphead-<model>.gguf` was offered as the model.
+  (#368)
+- `whichllm plan --json` and `whichllm upgrade --json` print only the JSON.
+  Progress text came before it on stdout, so the output did not parse. (#366)
+- `nan%`, `inf%` and numbers too large to hold end in a clear error for
+  `--ram-budget` and `--vram-headroom`. They crashed with a traceback. (#369)
+- Paged Experts no longer counts as an option on GPUs SGLang does not run on,
+  such as the P40, GTX 1080 Ti and V100. FP16 rows that nothing could run
+  appeared there. (#367)
+- A cached index with a valid gzip header and damaged data after it no longer
+  stops whichllm. Even `--refresh` could fail on it before it asked for a new
+  one. (#358)
+- `whichllm bench` reaches the llama-server it starts itself when `HTTP_PROXY`
+  is set. Its health checks went through the proxy, so the server never counted
+  as ready. A server you configure yourself still goes through the proxy. (#360)
+
+### Changed
+
+- The tests no longer pass a generator to `parametrize`, which pytest 10
+  rejects. (#362)
 
 ## [0.6.11] - 2026-12-24
 
