@@ -37,6 +37,8 @@ NEW_REPO_MIN_STARS = 100
 NEW_REPO_LIMIT = 15
 # Cap per-card release links so chatty upstreams do not flood the issue.
 MAX_RELEASE_LINKS = 5
+RELEASES_PER_PAGE = 100
+MAX_RELEASE_PAGES = 5
 TOPICS = ("llm-inference", "inference-engine", "llm-serving", "gguf", "llama-cpp")
 
 _FULL_NAME_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -106,39 +108,67 @@ def releases_since(
     """Newest non-draft, non-prerelease releases since the card's version.
 
     Returns ``(releases, has_more)`` where ``releases`` is capped at
-    ``MAX_RELEASE_LINKS``. Falls back to ``[latest]`` if the releases list is
-    unavailable or empty.
+    ``MAX_RELEASE_LINKS``. Paginates up to ``MAX_RELEASE_PAGES`` pages so
+    repositories with frequent prereleases still find stable releases. Falls
+    back to ``[latest]`` if the releases list is unavailable or empty.
     """
-    reply = client.get(f"/repos/{repo}/releases", params={"per_page": 30})
-    if reply.status_code == 404:
-        return [latest], False
-    reply.raise_for_status()
     found: list[Release] = []
     has_more = False
-    for item in reply.json():
-        if item.get("draft") or item.get("prerelease"):
-            continue
-        tag = item.get("tag_name") or ""
-        if not tag:
-            continue
-        stamp = item.get("published_at") or item.get("created_at") or ""
-        date = _day(stamp)
-        if card.version is not None and _version(tag) == _version(card.version):
-            break
-        if card.released_at is not None and date and date < card.released_at:
-            break
-        if len(found) == MAX_RELEASE_LINKS:
-            has_more = True
-            break
-        found.append(
-            Release(
-                tag=tag,
-                date=date,
-                url=_release_url(repo, tag, item.get("html_url")),
+    reached_end = False
+
+    for page in range(1, MAX_RELEASE_PAGES + 1):
+        try:
+            reply = client.get(
+                f"/repos/{repo}/releases",
+                params={"per_page": RELEASES_PER_PAGE, "page": page},
             )
-        )
+            if reply.status_code == 404:
+                return (found, True) if found else ([latest], False)
+            reply.raise_for_status()
+        except httpx.HTTPError:
+            return (found, True) if found else ([latest], False)
+
+        items = reply.json()
+        if not items:
+            reached_end = True
+            break
+
+        for item in items:
+            if item.get("draft") or item.get("prerelease"):
+                continue
+            tag = item.get("tag_name") or ""
+            if not tag:
+                continue
+            stamp = item.get("published_at") or item.get("created_at") or ""
+            date = _day(stamp)
+            if card.version is not None and _version(tag) == _version(card.version):
+                reached_end = True
+                break
+            if card.released_at is not None and date and date < card.released_at:
+                reached_end = True
+                break
+            if len(found) == MAX_RELEASE_LINKS:
+                has_more = True
+                reached_end = True
+                break
+            found.append(
+                Release(
+                    tag=tag,
+                    date=date,
+                    url=_release_url(repo, tag, item.get("html_url")),
+                )
+            )
+
+        if reached_end:
+            break
+        if len(items) < RELEASES_PER_PAGE:
+            reached_end = True
+            break
+    else:
+        has_more = True
+
     if not found:
-        return [latest], False
+        return [latest], has_more
     return found, has_more
 
 

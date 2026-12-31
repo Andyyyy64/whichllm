@@ -33,8 +33,9 @@ OLLAMA = dataclasses.replace(
 
 
 def _client(routes: dict[str, object], searches: list[dict] | None = None):
-    """A GitHub API stand-in. ``routes`` maps a path to its JSON, or to None for
-    a 404; every search returns ``searches``."""
+    """A GitHub API stand-in. ``routes`` maps a path to its JSON, a response,
+    a ``(request) -> Response`` handler, or None for a 404; every search
+    returns ``searches``."""
 
     def handle(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/search/repositories":
@@ -42,6 +43,10 @@ def _client(routes: dict[str, object], searches: list[dict] | None = None):
         body = routes.get(request.url.path)
         if body is None:
             return httpx.Response(404, json={"message": "Not Found"})
+        if callable(body):
+            return body(request)
+        if isinstance(body, httpx.Response):
+            return body
         return httpx.Response(200, json=body)
 
     return httpx.Client(base_url=upstream.API, transport=httpx.MockTransport(handle))
@@ -378,3 +383,123 @@ def test_card_without_version_links_up_to_five_recent_releases():
     assert (
         ", ... ([all releases](https://github.com/ollama/ollama/releases))." in reason
     )
+
+
+def test_releases_paginate_past_prereleases_to_find_stable_releases():
+    card = dataclasses.replace(
+        BY_ID["llama.cpp"], version="1.1.0", released_at="2026-10-01"
+    )
+    path = "/repos/ggml-org/llama.cpp"
+    seen_params: list[tuple[str | None, str | None]] = []
+
+    def releases_handler(request: httpx.Request) -> httpx.Response:
+        seen_params.append(
+            (request.url.params.get("per_page"), request.url.params.get("page"))
+        )
+        page = int(request.url.params.get("page", "1"))
+        if page == 1:
+            return httpx.Response(
+                200,
+                json=[
+                    _release(f"b{13000 - i}", "2026-11-08T12:00:00Z", prerelease=True)
+                    for i in range(upstream.RELEASES_PER_PAGE)
+                ],
+            )
+        return httpx.Response(
+            200,
+            json=[
+                _release("v1.2.0", "2026-11-07T12:00:00Z"),
+                _release("v1.1.1", "2026-10-20T12:00:00Z"),
+                _release("v1.1.0", "2026-10-01T12:00:00Z"),
+            ],
+        )
+
+    client = _client(
+        {
+            path: _repo(),
+            f"{path}/releases/latest": _release("v1.2.0", "2026-11-07T12:00:00Z"),
+            f"{path}/releases": releases_handler,
+        }
+    )
+
+    reason = upstream.check_card(card, client, TODAY)
+
+    assert seen_params == [("100", "1"), ("100", "2")]
+    assert (
+        "Releases: "
+        "[v1.2.0](https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0), "
+        "[v1.1.1](https://github.com/ggml-org/llama.cpp/releases/tag/v1.1.1) "
+        "([all releases](https://github.com/ggml-org/llama.cpp/releases))."
+    ) in reason
+
+
+def test_releases_set_has_more_when_page_limit_is_exhausted():
+    card = dataclasses.replace(
+        BY_ID["llama.cpp"], version="1.1.0", released_at="2026-10-01"
+    )
+    path = "/repos/ggml-org/llama.cpp"
+    pages_requested: list[int] = []
+
+    def releases_handler(request: httpx.Request) -> httpx.Response:
+        page = int(request.url.params.get("page", "1"))
+        pages_requested.append(page)
+        return httpx.Response(
+            200,
+            json=[
+                _release(
+                    f"b{13000 - page * 100 - i}",
+                    "2026-11-08T12:00:00Z",
+                    prerelease=True,
+                )
+                for i in range(upstream.RELEASES_PER_PAGE)
+            ],
+        )
+
+    client = _client(
+        {
+            path: _repo(),
+            f"{path}/releases/latest": _release("v1.2.0", "2026-11-07T12:00:00Z"),
+            f"{path}/releases": releases_handler,
+        }
+    )
+
+    reason = upstream.check_card(card, client, TODAY)
+
+    assert pages_requested == list(range(1, upstream.MAX_RELEASE_PAGES + 1))
+    assert (
+        "Releases: "
+        "[v1.2.0](https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0), "
+        "... ([all releases](https://github.com/ggml-org/llama.cpp/releases))."
+    ) in reason
+
+
+def test_releases_http_error_falls_back_to_latest():
+    card = OLLAMA
+    path = "/repos/ollama/ollama"
+    server_error = _client(
+        {
+            path: _repo(),
+            f"{path}/releases/latest": _release("v0.41.0"),
+            f"{path}/releases": httpx.Response(500, json={"message": "Server Error"}),
+        }
+    )
+
+    def raise_network_error(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection failed", request=request)
+
+    network_error = _client(
+        {
+            path: _repo(),
+            f"{path}/releases/latest": _release("v0.41.0"),
+            f"{path}/releases": raise_network_error,
+        }
+    )
+
+    expected = (
+        f"The card says {card.version} from {card.released_at}. "
+        "The latest release is v0.41.0 from 2026-11-08. "
+        "Releases: [v0.41.0](https://github.com/ollama/ollama/releases/tag/v0.41.0) "
+        "([all releases](https://github.com/ollama/ollama/releases))."
+    )
+    assert upstream.check_card(card, server_error, TODAY) == expected
+    assert upstream.check_card(card, network_error, TODAY) == expected
