@@ -6,11 +6,11 @@
   "evidence": "documented",
   "upstream": {
     "github": "lemonade-sdk/lemonade",
-    "version": "2026.51.5",
-    "released_at": "2026-12-16",
+    "version": "2026.52.0",
+    "released_at": "2026-12-23",
     "status": "active"
   },
-  "checked_at": "2026-12-22",
+  "checked_at": "2026-12-30",
   "sources": [
     "https://github.com/lemonade-sdk/lemonade",
     "https://github.com/lemonade-sdk/lemonade/blob/main/docs/dev/backends-reference.md",

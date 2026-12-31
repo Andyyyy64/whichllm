@@ -6,22 +6,22 @@
   "evidence": "documented",
   "upstream": {
     "github": "vllm-project/vllm",
-    "version": "0.35.0",
-    "released_at": "2026-12-08",
+    "version": "0.36.0",
+    "released_at": "2026-12-25",
     "status": "active"
   },
-  "checked_at": "2026-12-22",
+  "checked_at": "2026-12-30",
   "sources": [
-    "https://pypi.org/project/vllm/0.35.0/",
-    "https://github.com/vllm-project/vllm/releases/tag/v0.35.0",
-    "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/getting_started/installation/gpu.md",
-    "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/getting_started/installation/gpu.cuda.inc.md",
-    "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/getting_started/installation/gpu.rocm.inc.md",
-    "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/features/quantization/README.md",
-    "https://github.com/vllm-project/vllm/blob/v0.35.0/docs/serving/parallelism_scaling.md",
-    "https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/engine/arg_utils.py",
-    "https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/config/model.py",
-    "https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/entrypoints/serve/engine/protocol.py"
+    "https://pypi.org/project/vllm/0.36.0/",
+    "https://github.com/vllm-project/vllm/releases/tag/v0.36.0",
+    "https://github.com/vllm-project/vllm/blob/v0.36.0/docs/getting_started/installation/gpu.md",
+    "https://github.com/vllm-project/vllm/blob/v0.36.0/docs/getting_started/installation/gpu.cuda.inc.md",
+    "https://github.com/vllm-project/vllm/blob/v0.36.0/docs/getting_started/installation/gpu.rocm.inc.md",
+    "https://github.com/vllm-project/vllm/blob/v0.36.0/docs/features/quantization/README.md",
+    "https://github.com/vllm-project/vllm/blob/v0.36.0/docs/serving/parallelism_scaling.md",
+    "https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/engine/arg_utils.py",
+    "https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/config/model.py",
+    "https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/entrypoints/serve/engine/protocol.py"
   ],
   "platforms": [
     {

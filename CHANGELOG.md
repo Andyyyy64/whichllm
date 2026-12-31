@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Changed
+
+- Seven engine cards re-read against the releases out by December 30, Ollama
+  0.40.26, Lemonade 2026.52.0, vLLM 0.36.0, TurboFieldfare 0.11.0, Strata
+  0.2.46, and the current main of ds4 and ik_llama.cpp.
+  - Strata runs DeepSeek V4.1 Flash again, from a 12 GB GPU and 64 GB of RAM,
+    in three sizes from ISTA-DASLab.
+  - Strata replaced Hy4-Flash with Hy4.1-Flash, in eleven sizes from
+    ISTA-DASLab, AngelSlim and Xylolabs. Its Hy4.0 packs can no longer be
+    downloaded and are gone from the card.
+  - Strata has five more packs of Qwen4-35B-A3B and five more of Mistral 5
+    Nano, all from ISTA-DASLab. The Qwen4 GGUF packs count RAM and VRAM
+    together and leave the n-gram table on the SSD, as Strata's setup now does,
+    so a 24 GB GPU no longer needs 37 GB of RAM for UD-Q4_K_XL.
+  - ds4 has a Qwen4-35B-A3B pack for machines with 64 GB of shared memory. It
+    no longer downloads Qwen3.8-Flash-Next, so those packs are gone. DeepSeek
+    V4.1 Flash and the smallest Mistral 5 Flash now use its TQ2 files, which
+    are the same size and scored better.
+
 ## [0.6.12] - 2026-12-30
 
 ### Fixed
