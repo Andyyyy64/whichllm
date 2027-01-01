@@ -53,6 +53,9 @@ types. For example, GTX 1650 GDDR5 and GDDR6 cards share the same broad driver
 name, so whichllm uses the reported memory clock when available and falls back
 to the conservative bandwidth when it is not.
 
+The memory size is used the same way for cards that share a name across memory
+bus widths, such as the 8 GB and 12 GB RTX 3060.
+
 DGX Spark / NVIDIA GB10 uses unified system memory. When the driver reports
 `memory.total` as unavailable, whichllm treats GB10 as shared memory and uses
 system RAM for fit checks.

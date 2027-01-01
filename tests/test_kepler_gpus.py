@@ -20,6 +20,7 @@ from whichllm.engine.compatibility import check_compatibility
 from whichllm.hardware.nvidia import (
     _lookup_bandwidth,
     _lookup_compute_capability,
+    _make_nvidia_gpu,
 )
 from whichllm.hardware.types import GPUInfo, HardwareInfo
 from whichllm.models.types import GGUFVariant, ModelInfo
@@ -29,9 +30,7 @@ KEPLER_GPUS: list[tuple[str, float, tuple[int, int]]] = [
     ("Quadro K6000", 288.0, (3, 5)),
     ("Quadro K5200", 192.3, (3, 5)),
     ("Quadro K4200", 173.0, (3, 0)),
-    ("Quadro K2200", 80.0, (3, 0)),
-    ("Quadro K620", 29.0, (3, 0)),
-    ("Quadro K420", 14.4, (3, 0)),
+    ("Quadro K420", 29.0, (3, 0)),
     ("GTX 780", 288.4, (3, 5)),
     ("GTX 770", 224.3, (3, 0)),
     ("GTX 760", 192.2, (3, 0)),
@@ -96,7 +95,7 @@ def test_k4200_lookup_not_shadowed_by_k420():
     # "Quadro K420" is a substring of "Quadro K4200"; the length-sorted lookup
     # must still resolve the longer name to its own bandwidth.
     assert _lookup_bandwidth("NVIDIA Quadro K4200") == 173.0
-    assert _lookup_bandwidth("NVIDIA Quadro K420") == 14.4
+    assert _lookup_bandwidth("NVIDIA Quadro K420") == 29.0
 
 
 def _kepler_hardware(name: str, cc: tuple[int, int], bandwidth: float) -> HardwareInfo:
@@ -138,6 +137,35 @@ def test_compatibility_flags_kepler_as_vulkan_only(name, bandwidth, cc):
     assert any("vulkan" in w.lower() for w in result.warnings), (
         f"{name} should be flagged as Vulkan-only"
     )
+
+
+@pytest.mark.parametrize(
+    "name, bandwidth",
+    [("Quadro K2200", 80.0), ("Quadro K620", 29.0), ("Quadro K620M", 16.0)],
+)
+def test_maxwell_quadros_with_a_k_name_keep_cuda(name, bandwidth):
+    # NVIDIA lists these at compute capability 5.0, which Ollama still supports.
+    gpu = _make_nvidia_gpu(f"NVIDIA {name}", 2 * 1024**3, detected_by="nvidia-smi")
+    assert gpu.compute_capability == (5, 0)
+    assert gpu.memory_bandwidth_gbps == pytest.approx(bandwidth, abs=0.1)
+
+    model = ModelInfo(
+        id="test/model",
+        family_id="test/model",
+        name="model",
+        parameter_count=1_000_000_000,
+    )
+    variant = GGUFVariant(
+        filename="model-Q4_K_M.gguf",
+        quant_type="Q4_K_M",
+        file_size_bytes=700_000_000,
+    )
+    hw = _kepler_hardware(name, gpu.compute_capability, bandwidth)
+
+    warnings = check_compatibility(model, variant, hw).warnings
+
+    assert not any("vulkan" in w.lower() for w in warnings)
+    assert not any("compute capability" in w.lower() for w in warnings)
 
 
 def test_compatibility_does_not_flag_modern_nvidia_as_vulkan_only():
