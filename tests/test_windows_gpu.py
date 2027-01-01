@@ -166,6 +166,42 @@ def test_detect_windows_intel_arc_discrete_is_not_shared_memory(monkeypatch):
     assert gpus[0].shared_memory is False
 
 
+def _arc_b580(device_id: str) -> dict:
+    return {
+        "Name": "Intel(R) Arc(TM) B580 Graphics",
+        "AdapterRAM": 4293918720,
+        "DedicatedVideoMemory": 12 * 1024**3,
+        "PNPDeviceID": device_id,
+    }
+
+
+def test_detect_windows_two_cards_of_the_same_model(monkeypatch):
+    slot_a = "PCI\\VEN_8086&DEV_E20B&SUBSYS_11008086&REV_00\\6&1A2B3C4D&0&00000008"
+    slot_b = "PCI\\VEN_8086&DEV_E20B&SUBSYS_11008086&REV_00\\6&5E6F7A8B&0&00000010"
+    output = json.dumps([_arc_b580(slot_a), _arc_b580(slot_b)])
+
+    def fake_run(*args, **kwargs):
+        return subprocess.CompletedProcess(args[0], 0, stdout=output, stderr="")
+
+    monkeypatch.setattr(windows.subprocess, "run", fake_run)
+
+    gpus = windows.detect_windows_gpus()
+
+    assert [gpu.vram_bytes for gpu in gpus] == [12 * 1024**3, 12 * 1024**3]
+
+
+def test_detect_windows_same_device_listed_twice_is_one_gpu(monkeypatch):
+    slot = "PCI\\VEN_8086&DEV_E20B&SUBSYS_11008086&REV_00\\6&1A2B3C4D&0&00000008"
+    output = json.dumps([_arc_b580(slot), _arc_b580(slot)])
+
+    def fake_run(*args, **kwargs):
+        return subprocess.CompletedProcess(args[0], 0, stdout=output, stderr="")
+
+    monkeypatch.setattr(windows.subprocess, "run", fake_run)
+
+    assert len(windows.detect_windows_gpus()) == 1
+
+
 def test_detect_windows_gpu_returns_empty_on_command_failure(monkeypatch):
     def fake_run(*args, **kwargs):
         raise FileNotFoundError
