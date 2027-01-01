@@ -6,7 +6,11 @@ values win, the curated lookup is mobile-aware, dbgpu fills gaps, and an
 unknown card resolves to None rather than a wrong guess.
 """
 
+import pytest
+
+from whichllm.constants import GPU_BANDWIDTH
 from whichllm.hardware.gpu_db import (
+    _dbgpu_index,
     _normalize_detected_name,
     _static_bandwidth,
     resolve_detected_bandwidth,
@@ -180,3 +184,70 @@ def test_static_bandwidth_keeps_hyphenated_and_exact_datacenter_names():
     assert _static_bandwidth("NVIDIA L40S") == 864.0
     assert _static_bandwidth("Apple M4") == 120.0
     assert _static_bandwidth("Apple M5 Max") == 614.0
+
+
+# --- curated values --------------------------------------------------------
+
+
+def test_curated_bandwidth_agrees_with_dbgpu():
+    # --gpu reads dbgpu and detection reads the curated table first, so a wrong
+    # curated value gave a card two speeds: "RTX 5060" was 448 GB/s simulated
+    # and 336 GB/s detected.
+    db, index = _dbgpu_index()
+    compared = 0
+    off = {}
+    for key, bandwidth in GPU_BANDWIDTH.items():
+        for prefix in ("", "geforce ", "radeon "):
+            canonical = index.get(f"{prefix}{key}".lower())
+            expected = canonical and db[canonical].memory_bandwidth_gb_s
+            if not expected:  # not in dbgpu, or an iGPU without memory of its own
+                continue
+            compared += 1
+            if bandwidth != pytest.approx(expected, rel=0.05):
+                off[key] = (bandwidth, expected)
+    assert off == {}
+    assert compared > 50
+
+
+@pytest.mark.parametrize(
+    "name, vram_gb, bandwidth",
+    [
+        # One driver name for two bus widths, told apart by the memory size.
+        ("NVIDIA GeForce RTX 3080", 12, 912.4),
+        ("NVIDIA GeForce RTX 3080", 10, 760.3),
+        ("NVIDIA GeForce RTX 3060", 8, 240.0),
+        ("NVIDIA GeForce RTX 3060", 12, 360.0),
+        ("NVIDIA GeForce RTX 3050", 6, 168.0),
+        ("NVIDIA GeForce RTX 3050", 8, 224.0),
+        # The siblings keep their own values.
+        ("NVIDIA GeForce RTX 3080 Ti", 12, 912.4),
+        ("NVIDIA GeForce RTX 3060 Ti", 8, 448.0),
+        ("NVIDIA GeForce RTX 3080 Laptop GPU", 8, 448.0),
+        ("NVIDIA GeForce RTX 3050 6GB Laptop GPU", 6, 168.0),
+        # lspci has one name for the three RX 9070 cards.
+        ("Navi 48 [Radeon RX 9070/9070 XT/9070 GRE]", 12, 432.0),
+        ("Navi 48 [Radeon RX 9070/9070 XT/9070 GRE]", 16, 640.0),
+        ("AMD Radeon RX 9070 GRE", 12, 432.0),
+        ("AMD Radeon RX 9070", 16, 640.0),
+        # Names as listed in NVIDIA's Linux driver README.
+        ("NVIDIA H100 PCIe", 80, 2000.0),
+        ("NVIDIA H100 NVL", 94, 3900.0),
+        ("NVIDIA H100 80GB HBM3", 80, 3350.0),
+        ("NVIDIA A100-SXM4-80GB", 80, 2039.0),
+        ("NVIDIA A100 80GB PCIe", 80, 1935.0),
+        ("NVIDIA A100-PCIE-40GB", 40, 1555.0),
+        ("Tesla P100-PCIE-12GB", 12, 549.0),
+        ("Tesla P100-PCIE-16GB", 16, 732.0),
+        ("NVIDIA GeForce RTX 5090 D v2", 24, 1344.0),
+        ("NVIDIA GeForce RTX 5090 D", 32, 1792.0),
+        ("GeForce GTX 780 Ti", 3, 336.0),
+        ("Tesla M4", 4, 88.0),
+    ],
+)
+def test_resolve_cards_that_share_a_name(name, vram_gb, bandwidth):
+    assert resolve_detected_bandwidth(name, vram_gb * _GiB) == bandwidth
+
+
+def test_resolve_shared_name_without_vram_keeps_the_curated_value():
+    assert resolve_detected_bandwidth("NVIDIA GeForce RTX 3060") == 360.0
+    assert resolve_detected_bandwidth("NVIDIA GeForce RTX 3060", 0) == 360.0

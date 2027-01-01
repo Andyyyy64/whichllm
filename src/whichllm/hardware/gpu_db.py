@@ -31,7 +31,12 @@ import functools
 import logging
 import re
 
-from whichllm.constants import GPU_BANDWIDTH, GPU_MEMORY_CLOCK_VARIANTS, _GiB
+from whichllm.constants import (
+    GPU_BANDWIDTH,
+    GPU_MEMORY_CLOCK_VARIANTS,
+    GPU_VRAM_VARIANTS,
+    _GiB,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +62,7 @@ _BRACKET_RE = re.compile(r"\[(.+)]")
 # ("RTX 4060 Ti 16 GB"). A variant word (Mobile, Ti, D, ...) is never benign.
 _VRAM_SUFFIX_RE = re.compile(r"^\s+\d+\s*gb\b", re.IGNORECASE)
 _VRAM_GB_RE = re.compile(r"(\d+)\s*gb", re.IGNORECASE)
-_CLOCK_VARIANT_QUALIFIER_RE = re.compile(
+_VARIANT_QUALIFIER_RE = re.compile(
     r"^\s+(?:ti|super|xt|xtx|gre|mobile|laptop|max-?q)\b",
     re.IGNORECASE,
 )
@@ -107,6 +112,10 @@ _SORTED_CLOCK_VARIANT_PATTERNS: list[
 ] = [
     (key, _compile_token_pattern(key), GPU_MEMORY_CLOCK_VARIANTS[key])
     for key in sorted(GPU_MEMORY_CLOCK_VARIANTS, key=len, reverse=True)
+]
+_SORTED_VRAM_VARIANT_PATTERNS: list[tuple[str, re.Pattern[str], dict[int, float]]] = [
+    (key, _compile_token_pattern(key), GPU_VRAM_VARIANTS[key])
+    for key in sorted(GPU_VRAM_VARIANTS, key=len, reverse=True)
 ]
 
 
@@ -255,6 +264,32 @@ def dbgpu_compute_capability(
     return min(capabilities) if capabilities else None
 
 
+def _names_plain_card(name: str, key: str, pattern: re.Pattern[str]) -> bool:
+    """Whether ``name`` is the ``key`` card itself, not its Ti or laptop sibling."""
+    match = pattern.search(name)
+    if not match:
+        return False
+    if _MOBILE_MARKER_RE.search(name) and not _MOBILE_MARKER_RE.search(key):
+        return False
+    return not _VARIANT_QUALIFIER_RE.match(name[match.end() :])
+
+
+def _vram_variant_bandwidth(name: str, vram_bytes: int | None) -> float | None:
+    """Disambiguate cards whose memory sizes differ in bus width.
+
+    The driver calls both the 12 GB and the 8 GB card "RTX 3060", and only the
+    memory size tells the 192-bit one from the 128-bit one. Returns ``None``
+    for the size ``GPU_BANDWIDTH`` already describes and when VRAM is unknown.
+    """
+    if not name or not vram_bytes:
+        return None
+    vram_gb = round(vram_bytes / _GiB)
+    for key, pattern, sizes in _SORTED_VRAM_VARIANT_PATTERNS:
+        if vram_gb in sizes and _names_plain_card(name, key, pattern):
+            return sizes[vram_gb]
+    return None
+
+
 def _memory_clock_variant_bandwidth(
     name: str, mem_clock_mhz: float | None
 ) -> float | None:
@@ -267,14 +302,8 @@ def _memory_clock_variant_bandwidth(
     """
     if not name or not mem_clock_mhz or mem_clock_mhz <= 0:
         return None
-    name_is_mobile = bool(_MOBILE_MARKER_RE.search(name))
     for key, pattern, thresholds in _SORTED_CLOCK_VARIANT_PATTERNS:
-        match = pattern.search(name)
-        if not match:
-            continue
-        if name_is_mobile and not _MOBILE_MARKER_RE.search(key):
-            continue
-        if _CLOCK_VARIANT_QUALIFIER_RE.match(name[match.end() :]):
+        if not _names_plain_card(name, key, pattern):
             continue
         for min_clock, bandwidth in thresholds:
             if mem_clock_mhz >= min_clock:
@@ -290,7 +319,8 @@ def resolve_detected_bandwidth(
     """Best memory bandwidth (GB/s) for a detected GPU, or ``None`` if unknown.
 
     Memory-clock variant disambiguation wins first (for cards that share a name
-    across memory types, e.g. GTX 1650 GDDR5/GDDR6); then curated
+    across memory types, e.g. GTX 1650 GDDR5/GDDR6); then the memory size, for
+    cards that share a name across bus widths (RTX 3060 8 GB/12 GB); then curated
     ``GPU_BANDWIDTH``; then dbgpu fills the gaps. ``vram_bytes`` (when known)
     disambiguates same-name cards that ship in multiple VRAM bins;
     ``mem_clock_mhz`` (max memory clock, when known) disambiguates memory-type
@@ -299,6 +329,9 @@ def resolve_detected_bandwidth(
     if not name:
         return None
     variant = _memory_clock_variant_bandwidth(name, mem_clock_mhz)
+    if variant is not None:
+        return variant
+    variant = _vram_variant_bandwidth(name, vram_bytes)
     if variant is not None:
         return variant
     return _static_bandwidth(name) or _dbgpu_bandwidth(name, vram_bytes)

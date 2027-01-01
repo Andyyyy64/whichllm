@@ -45,12 +45,13 @@ AMD_PCI_DEVICE_NAMES: dict[str, str] = {
 # Key: substring matched against GPU name (case-insensitive)
 GPU_BANDWIDTH: dict[str, float] = {
     # NVIDIA Consumer - RTX 50 series
+    "RTX 5090 D v2": 1344.0,
     "RTX 5090": 1792.0,
     "RTX 5080": 960.0,
     "RTX 5070 Ti": 896.0,
     "RTX 5070": 672.0,
     "RTX 5060 Ti": 448.0,
-    "RTX 5060": 336.0,
+    "RTX 5060": 448.0,
     "RTX 3050": 224.0,
     # NVIDIA Consumer - RTX 40 series
     "RTX 4090": 1008.0,
@@ -90,6 +91,9 @@ GPU_BANDWIDTH: dict[str, float] = {
     # default used when the memory clock is unknown.
     "GTX 1650": 128.0,
     # NVIDIA Data Center
+    # The driver names the three H100s apart; the bare key is the SXM5 module.
+    "H100 PCIe": 2000.0,
+    "H100 NVL": 3900.0,
     "H100": 3350.0,
     "H200": 4800.0,
     # The driver's "480GB" is the CPU's LPDDR5X, next to 96 GB of HBM3. Peaks
@@ -123,6 +127,9 @@ GPU_BANDWIDTH: dict[str, float] = {
     "Jetson Xavier NX": 59.7,
     # NVIDIA Jetson AGX Thor (T5000 module, 128 GB LPDDR5X). Data-sheet peak.
     "Jetson AGX Thor": 273.0,
+    # The first two are what the driver calls the 80 GB cards.
+    "A100-SXM4-80GB": 2039.0,
+    "A100 80GB PCIe": 1935.0,
     "A100 80GB": 2039.0,
     "A100 40GB": 1555.0,
     "A100": 1555.0,
@@ -135,7 +142,14 @@ GPU_BANDWIDTH: dict[str, float] = {
     "L4": 300.0,
     "T4": 320.0,
     "V100": 900.0,
+    "P100-PCIE-12GB": 549.0,
     "P100": 732.0,
+    # Spelled out, or Apple's "M4" claims it.
+    "Tesla M4": 88.0,
+    # NVIDIA Maxwell (compute capability 5.0). Named like the Kepler Quadros
+    # below, but still supported by CUDA 12 and Ollama.
+    "Quadro K2200": 80.0,
+    "Quadro K620": 29.0,
     # NVIDIA Kepler (legacy, Vulkan-only — no CUDA in modern llama.cpp).
     # Values are theoretical peak memory bandwidth (GB/s) from NVIDIA
     # datasheets. Kepler (compute capability 3.x) was dropped by CUDA 12 and
@@ -144,16 +158,16 @@ GPU_BANDWIDTH: dict[str, float] = {
     "Quadro K6000": 288.0,
     "Quadro K5200": 192.3,
     "Quadro K4200": 173.0,
-    "Quadro K2200": 80.0,
-    "Quadro K620": 29.0,
-    "Quadro K420": 14.4,
+    "Quadro K420": 29.0,
+    "GTX 780 Ti": 336.0,
     "GTX 780": 288.4,
     "GTX 770": 224.3,
     "GTX 760": 192.2,
     # AMD
     "R9700": 640.0,
     "RX 9070 XT": 640.0,
-    "RX 9070": 560.0,
+    "RX 9070 GRE": 432.0,
+    "RX 9070": 640.0,
     "RX 9060 XT": 320.0,
     "RX 7900 XTX": 960.0,
     "RX 7900 XT": 800.0,
@@ -167,7 +181,7 @@ GPU_BANDWIDTH: dict[str, float] = {
     "RX 6750 XT": 432.0,
     "RX 6700 XT": 384.0,
     "RX 6700": 320.0,
-    "RX 6650 XT": 256.0,
+    "RX 6650 XT": 280.0,
     "RX 6600 XT": 256.0,
     "RX 6600": 224.0,
     # AMD APUs / shared-memory graphics
@@ -302,14 +316,15 @@ NVIDIA_COMPUTE_CAPABILITY: dict[str, tuple[int, int]] = {
     "GV100": (7, 0),
     "P100": (6, 0),
     "GP100": (6, 0),
+    # Maxwell, despite the K in the name
+    "Quadro K2200": (5, 0),
+    "Quadro K620": (5, 0),
     # Kepler series (compute capability 3.x) — legacy, Vulkan-only.
     # CUDA 12 and current llama.cpp CUDA builds dropped Kepler support, so
     # these cards only run through the Vulkan backend. See VULKAN_ONLY_GPUS.
     "Quadro K6000": (3, 5),
     "Quadro K5200": (3, 5),
     "Quadro K4200": (3, 0),
-    "Quadro K2200": (3, 0),
-    "Quadro K620": (3, 0),
     "Quadro K420": (3, 0),
     "GTX 780": (3, 5),
     "GTX 770": (3, 0),
@@ -336,6 +351,19 @@ GPU_MEMORY_CLOCK_VARIANTS: dict[str, list[tuple[float, float]]] = {
     "GTX 1650": [(5500.0, 192.0), (0.0, 128.0)],
 }
 
+# GPUs whose driver name is the same for every memory size, although one size has
+# a narrower or wider memory bus. Maps the VRAM in GB to that card's bandwidth;
+# the size that is not listed keeps the GPU_BANDWIDTH value. Bus widths are from
+# NVIDIA's and AMD's spec pages.
+GPU_VRAM_VARIANTS: dict[str, dict[int, float]] = {
+    "RTX 3080": {12: 912.4},  # 384-bit, the 10 GB card is 320-bit
+    "RTX 3060": {8: 240.0},  # 128-bit, the 12 GB card is 192-bit
+    "RTX 3050": {6: 168.0},  # 96-bit at 14 Gbps, the 8 GB card is 128-bit
+    # lspci has one name for the whole family, "Navi 48 [Radeon RX 9070/9070 XT/
+    # 9070 GRE]". Only the GRE has 12 GB.
+    "RX 9070": {12: 432.0},
+}
+
 # Legacy NVIDIA GPUs with no CUDA support in modern llama.cpp builds.
 # Kepler (compute capability 3.0/3.5) was removed in CUDA 12, so these cards
 # can only be used through the Vulkan backend (Linux) in current llama.cpp.
@@ -346,8 +374,6 @@ VULKAN_ONLY_GPUS: frozenset[str] = frozenset(
         "Quadro K6000",
         "Quadro K5200",
         "Quadro K4200",
-        "Quadro K2200",
-        "Quadro K620",
         "Quadro K420",
         "GTX 780",
         "GTX 770",
